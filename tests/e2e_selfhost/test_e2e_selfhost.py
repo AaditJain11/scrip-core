@@ -22,7 +22,10 @@ import yaml
 
 from scrip.daily import run_daily
 from scrip.models import Candidate
+from scrip.config import load_profile
+from scrip.notes import handle_issue_comment_event
 from scrip.onboard import apply_setup_payload, finish_onboarding
+from scrip.update_check import run_update_check
 from scrip.setup_check import render_check_comment, run_setup_check
 from scrip.sources.http import FetchResult
 
@@ -64,9 +67,6 @@ class TestE2ESelfHost(unittest.TestCase):
 
         self.assertGreaterEqual(len(found_modules), 5)
         for mod_name in sorted(found_modules):
-            # In S2 before S4, update_check may not yet exist; allow S2 check when absent
-            if mod_name == "scrip.update_check" and importlib.util.find_spec(mod_name) is None:
-                continue
             spec = importlib.util.find_spec(mod_name)
             self.assertIsNotNone(spec, f"Template workflow references missing module: {mod_name}")
 
@@ -198,6 +198,46 @@ class TestE2ESelfHost(unittest.TestCase):
                 prof = yaml.safe_load((user_repo / "profile.yaml").read_text(encoding="utf-8"))
                 self.assertEqual(prof["topics"], payload["topics"])
                 self.assertEqual(prof["schema_version"], 1)
+
+                # 5. Update flow: newer release opens update issue; /update sets SCRIP_VERSION
+                gh_upd = MagicMock()
+                gh_upd.list_scrip_issues.return_value = []
+                gh_upd.get_latest_release.return_value = {
+                    "tag_name": "v0.4.1",
+                    "prerelease": False,
+                    "draft": False,
+                    "body": "## What's new\n- Patch\n## Action needed\n- None",
+                }
+                gh_upd.create_issue.return_value = {"number": 200}
+                upd_res = run_update_check(repo_root=user_repo, gh_client=gh_upd)
+                self.assertEqual(upd_res["action"], "opened")
+                upd_body = gh_upd.create_issue.call_args.kwargs["body"]
+
+                gh_upd.tag_exists.return_value = True
+                loaded_prof = load_profile(user_repo / "profile.yaml")
+                ev = {
+                    "action": "created",
+                    "issue": {
+                        "number": 200,
+                        "state": "open",
+                        "labels": [{"name": "scrip"}, {"name": "scrip-update"}],
+                        "body": upd_body,
+                    },
+                    "comment": {
+                        "user": {"login": "second-user", "type": "User"},
+                        "body": "/update",
+                    },
+                }
+                cmd_out = handle_issue_comment_event(
+                    ev, loaded_prof, repo_root=user_repo, gh_client=gh_upd
+                )
+                self.assertEqual(
+                    cmd_out.confirmation, "Updating to v0.4.1. Your next run will use it."
+                )
+                self.assertEqual(
+                    (user_repo / "SCRIP_VERSION").read_text(encoding="utf-8").strip(), "v0.4.1"
+                )
+                gh_upd.close_issue.assert_called_with(200)
 
 
 if __name__ == "__main__":
