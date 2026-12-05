@@ -14,6 +14,8 @@ from unittest.mock import MagicMock, patch
 
 import yaml
 
+import scrip
+
 from scrip.llm import LLMError, LLMModelUnavailableError
 from scrip.setup_check import main as setup_check_main
 from scrip.setup_check import render_check_comment, run_setup_check
@@ -27,7 +29,7 @@ class TestSetupCheck(unittest.TestCase):
     def _build_repo(self, directory: Path, *, cron: str = "30 1 * * *") -> Path:
         shutil.copy2(FIXTURES / "profile.yaml", directory / "profile.yaml")
         shutil.copy2(FIXTURES / "sources.yaml", directory / "sources.yaml")
-        (directory / "SCRIP_VERSION").write_text("v0.2.0\n", encoding="utf-8")
+        (directory / "SCRIP_VERSION").write_text(f"v{scrip.__version__}\n", encoding="utf-8")
         wf_dir = directory / ".github" / "workflows"
         wf_dir.mkdir(parents=True, exist_ok=True)
         (wf_dir / "daily.yml").write_text(
@@ -79,7 +81,7 @@ class TestSetupCheck(unittest.TestCase):
             )
             self.assertTrue(res["ok"])
             self.assertEqual(res["v"], 1)
-            self.assertEqual(res["core_version"], "v0.2.0")
+            self.assertEqual(res["core_version"], f"v{scrip.__version__}")
             ids = [c["id"] for c in res["checks"]]
             self.assertEqual(
                 ids,
