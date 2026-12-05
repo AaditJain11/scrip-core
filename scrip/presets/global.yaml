@@ -1,0 +1,52 @@
+name: Global
+description: Fewer sources for now, so expect more research papers alongside global valuation and central-bank analysis.
+default_region_mix: global_heavy
+default_topics:
+  - macro-economy
+  - central-banking-rates
+  - equity-markets
+  - fixed-income-credit
+  - banking-financial-system
+  - derivatives-risk
+  - corporate-finance-valuation
+  - personal-finance-investing
+  - regulation-policy
+  - commodities-energy
+  - fintech-payments
+  - quant-research
+  - business-stories
+sources:
+  - id: damodaran
+    name: Musings on Markets
+    homepage: https://aswathdamodaran.blogspot.com
+    feed_url: https://aswathdamodaran.blogspot.com/feeds/posts/default
+    region: global
+    tier: core
+    default_kind: explainer
+    kind_mode: auto
+    access: free
+    topic_hints:
+      - corporate-finance-valuation
+      - equity-markets
+    archive:
+      enabled: false
+      type: sitemap
+      url: https://aswathdamodaran.blogspot.com/sitemap.xml
+    enabled: true
+  - id: bank-underground
+    name: Bank Underground
+    homepage: https://bankunderground.co.uk
+    feed_url: https://bankunderground.co.uk/feed/
+    region: global
+    tier: trusted
+    default_kind: analysis
+    kind_mode: auto
+    access: free
+    topic_hints:
+      - central-banking-rates
+      - macro-economy
+    archive:
+      enabled: false
+      type: sitemap
+      url: https://bankunderground.co.uk/sitemap.xml
+    enabled: true
