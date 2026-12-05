@@ -28,6 +28,11 @@ SYSTEM_LABELS: tuple[str, ...] = (
     "scrip-error",
     "source-health",
     "add-link",
+    "scrip-check",
+    "scrip-check-result",
+    "scrip-setup",
+    "scrip-setup-failed",
+    "scrip-update",
 )
 
 DEFAULT_LABEL_COLORS: dict[str, str] = {
@@ -40,6 +45,11 @@ DEFAULT_LABEL_COLORS: dict[str, str] = {
     "scrip-error": "b60205",
     "source-health": "d93f0b",
     "add-link": "006b75",
+    "scrip-check": "0075ca",
+    "scrip-check-result": "c5def5",
+    "scrip-setup": "1d76db",
+    "scrip-setup-failed": "b60205",
+    "scrip-update": "0e8a16",
     "region:india": "ff9933",
     "region:global": "0e8a16",
     "lane:fresh": "fbca04",
@@ -381,6 +391,54 @@ class GitHubClient:
                 f"Failed to update #{issue_number} (HTTP {resp.status_code}): {resp.text[:300]}"
             )
         return resp.json()
+
+
+
+    def get_repo_info(self) -> dict[str, Any]:
+        """Fetch repository metadata (visibility, owner type) for Setup Check."""
+        resp = self.session.get(
+            f"{GITHUB_API_BASE}/repos/{self.repo}",
+            headers=self._headers,
+            timeout=20,
+        )
+        if resp.status_code != 200:
+            raise GitHubError(
+                f"Failed to fetch repo metadata (HTTP {resp.status_code}): {resp.text[:300]}"
+            )
+        return resp.json()
+
+    def get_latest_release(self, repo: str | None = None) -> dict[str, Any] | None:
+        """Fetch the latest non-draft, non-prerelease GitHub Release (returns None on 404)."""
+        target = repo or self.repo
+        resp = self.session.get(
+            f"{GITHUB_API_BASE}/repos/{target}/releases/latest",
+            headers=self._headers,
+            timeout=20,
+        )
+        if resp.status_code == 404:
+            return None
+        if resp.status_code != 200:
+            raise GitHubError(
+                f"Failed to fetch latest release for {target} (HTTP {resp.status_code}): "
+                f"{resp.text[:300]}"
+            )
+        return resp.json()
+
+    def tag_exists(self, tag: str, repo: str | None = None) -> bool:
+        """Verify a git tag ref exists on the target repository."""
+        target = repo or self.repo
+        resp = self.session.get(
+            f"{GITHUB_API_BASE}/repos/{target}/git/ref/tags/{tag}",
+            headers=self._headers,
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            return True
+        if resp.status_code == 404:
+            return False
+        raise GitHubError(
+            f"Failed to check tag {tag} on {target} (HTTP {resp.status_code}): {resp.text[:300]}"
+        )
 
 
 def create_pick_issues_idempotent(
