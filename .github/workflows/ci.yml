@@ -22,7 +22,7 @@ jobs:
           python -m pip install .
           python -m pip install pytest==9.2.0 ruff==0.17.6
       - name: Lint with ruff
-        run: ruff check .
+        run: ruff check scrip tests scripts
       - name: Privacy and secret scan
         run: python scripts/privacy_scan.py --check-git-history
       - name: Run full test suite from a clean temp directory against installed package

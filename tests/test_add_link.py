@@ -9,8 +9,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import yaml
-
 from scrip.add_link import extract_add_link_metadata, handle_add_link_event
 from scrip.config import load_profile
 from scrip.sources.http import PoliteHttpClient

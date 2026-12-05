@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 import statistics
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,10 +13,10 @@ from zoneinfo import ZoneInfo
 
 from scrip.config import load_profile, load_sources
 from scrip.migrations import MigrationError, run_migrations
-from scrip.workflow_api import WorkflowApiError, check_workflow_api
 from scrip.models import Item
 from scrip.sources.feeds import discover_feed_url, fetch_source_feed
 from scrip.sources.http import FetchError, PoliteHttpClient
+from scrip.workflow_api import WorkflowApiError, check_workflow_api
 
 
 def _evaluate_verdict(

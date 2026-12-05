@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sys
 import re
+import sys
 from dataclasses import dataclass
 from datetime import datetime
 from html.parser import HTMLParser
@@ -16,8 +16,6 @@ from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 from scrip.config import ProfileConfig, load_profile
-from scrip.migrations import MigrationError, run_migrations
-from scrip.workflow_api import WorkflowApiError, check_workflow_api
 from scrip.issues import (
     GitHubClient,
     build_issue_labels,
@@ -25,6 +23,7 @@ from scrip.issues import (
     render_pick_issue_body,
 )
 from scrip.llm import GeminiClient
+from scrip.migrations import MigrationError, run_migrations
 from scrip.models import Item
 from scrip.notes import handle_issue_comment_event, list_recent_note_titles
 from scrip.queue_mgmt import enqueue_item
@@ -39,6 +38,7 @@ from scrip.sources.http import (
 from scrip.store import read_json, write_json_atomic
 from scrip.topics import assign_topics_from_keywords
 from scrip.urls import canonicalize_url
+from scrip.workflow_api import WorkflowApiError, check_workflow_api
 
 _FORM_SECTION_RE = re.compile(r"^###\s+(.+?)\s*$", re.MULTILINE)
 

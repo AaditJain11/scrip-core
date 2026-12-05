@@ -16,10 +16,9 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from scrip.config import ProfileConfig, load_profile
-from scrip.migrations import MigrationError, run_migrations
-from scrip.workflow_api import WorkflowApiError, check_workflow_api
 from scrip.issues import GitHubClient, parse_issue_metadata
 from scrip.llm import GeminiClient, LLMError, wrap_untrusted_text
+from scrip.migrations import MigrationError, run_migrations
 from scrip.queue_mgmt import (
     enqueue_item,
     handle_promote_command,
@@ -38,6 +37,7 @@ from scrip.threads import (
     parse_gap_bullets,
     reconcile_threads_for_note,
 )
+from scrip.workflow_api import WorkflowApiError, check_workflow_api
 
 logger = logging.getLogger(__name__)
 

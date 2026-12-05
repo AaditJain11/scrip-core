@@ -13,8 +13,6 @@ from zoneinfo import ZoneInfo
 
 from scrip.candidates import gather_f2_lanes, prefilter_candidates
 from scrip.config import load_profile, load_sources
-from scrip.migrations import MigrationError, run_migrations
-from scrip.workflow_api import WorkflowApiError, check_workflow_api
 from scrip.expiry import expire_overdue_picks
 from scrip.index import load_archive_index
 from scrip.issues import (
@@ -23,6 +21,7 @@ from scrip.issues import (
     render_pick_issue_body,
 )
 from scrip.llm import GeminiClient, LLMModelUnavailableError
+from scrip.migrations import MigrationError, run_migrations
 from scrip.notes import list_recent_note_titles
 from scrip.ranker import Pick, classify_shortlist, rank_shortlist, select_picks
 from scrip.source_health import (
@@ -40,6 +39,7 @@ from scrip.topics import (
     compute_topic_need,
     primary_topic,
 )
+from scrip.workflow_api import WorkflowApiError, check_workflow_api
 
 
 def _increment_stats_for_picks(

@@ -14,9 +14,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from scrip.config import SourceConfig, load_profile, load_sources
-from scrip.migrations import MigrationError, run_migrations
-from scrip.workflow_api import WorkflowApiError, check_workflow_api
 from scrip.issues import GitHubClient
+from scrip.migrations import MigrationError, run_migrations
 from scrip.models import Item
 from scrip.source_health import record_source_failure, record_source_success
 from scrip.sources.feeds import fetch_source_feed
@@ -24,6 +23,7 @@ from scrip.sources.http import FetchError, PoliteHttpClient, RobotsDisallowedErr
 from scrip.sources.sitemap import fetch_page_metadata, fetch_sitemap_entries
 from scrip.store import read_json, write_json_atomic
 from scrip.urls import canonicalize_url
+from scrip.workflow_api import WorkflowApiError, check_workflow_api
 
 logger = logging.getLogger(__name__)
 
