@@ -15,7 +15,6 @@ from unittest.mock import MagicMock, patch
 import yaml
 
 import scrip
-
 from scrip.llm import LLMError, LLMModelUnavailableError
 from scrip.setup_check import main as setup_check_main
 from scrip.setup_check import render_check_comment, run_setup_check

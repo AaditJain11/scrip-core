@@ -20,14 +20,14 @@ from unittest.mock import MagicMock, patch
 
 import yaml
 
+from scrip.config import load_profile
 from scrip.daily import run_daily
 from scrip.models import Candidate
-from scrip.config import load_profile
 from scrip.notes import handle_issue_comment_event
 from scrip.onboard import apply_setup_payload, finish_onboarding
-from scrip.update_check import run_update_check
 from scrip.setup_check import render_check_comment, run_setup_check
 from scrip.sources.http import FetchResult
+from scrip.update_check import run_update_check
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 _PY_MOD_RE = re.compile(r"python\s+-m\s+(scrip\.[a-zA-Z0-9_.]+)")
