@@ -239,6 +239,7 @@ class TestDailyIntegration(unittest.TestCase):
 
 
     def test_r35_cli_defaults_live(self) -> None:
+        import os
         from unittest.mock import patch
 
         from scrip import daily as daily_mod
@@ -251,7 +252,10 @@ class TestDailyIntegration(unittest.TestCase):
                 seen_flags.append(dry_run)
                 return ({"issue_preview": "", "ok": True}, 0)
 
-            with patch.dict(os.environ, {"WORKFLOW_API": "1"}, clear=False), patch.object(daily_mod, "run_daily", side_effect=_fake_run_daily):
+            with (
+                patch.dict(os.environ, {"WORKFLOW_API": "1"}, clear=False),
+                patch.object(daily_mod, "run_daily", side_effect=_fake_run_daily),
+            ):
                 self.assertEqual(daily_mod.main(["--root", td]), 0)
                 self.assertEqual(daily_mod.main(["--root", td, "--dry-run"]), 0)
             self.assertEqual(seen_flags, [False, True])
