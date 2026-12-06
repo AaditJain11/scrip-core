@@ -1,0 +1,7 @@
+{
+  "labels_added": [
+    "scrip-setup-failed"
+  ],
+  "comment": "Setup could not be applied. No files were changed:\n\n- v: must be integer 1.\n- preset: must be one of ['india', 'global', 'blank'].\n- topics: unknown topic id(s): bogus-topic.\n- topics: select at least 3 valid topics.\n- region_mix: must be one of ['india_heavy', 'balanced', 'global_heavy'].\n- interests: must be at most 200 characters (got 205).\n- level: must be one of ['learning the basics', 'curious generalist', 'experienced'].\n- timezone: invalid IANA timezone 'Not/A_Zone'.",
+  "closed": true
+}

@@ -1,0 +1,8 @@
+{
+  "title": "[scrip-setup] Start my Scrip",
+  "labels": [
+    "scrip",
+    "scrip-setup"
+  ],
+  "body": "<!-- scrip:setup {\"v\":1,\"preset\":\"india\",\"topics\":[\"macro-economy\",\"central-banking-rates\",\"equity-markets\",\"fixed-income-credit\",\"banking-financial-system\"],\"region_mix\":\"india_heavy\",\"interests\":\"Indian and global markets and the economy\",\"level\":\"curious generalist\",\"timezone\":\"Asia/Kolkata\",\"extra_sources\":[]} -->\n"
+}
