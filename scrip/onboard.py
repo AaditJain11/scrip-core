@@ -622,7 +622,8 @@ def _build_nopicks_comment(
     closing = NOPICKS_CLOSING_LINE
 
     if daily_outcome is not None and daily_outcome != "success":
-        reason_parts = [f"The first daily run did not finish ({_sanitize_plain_text(daily_outcome)})."]
+        clean_daily = _sanitize_plain_text(daily_outcome)
+        reason_parts = [f"The first daily run did not finish ({clean_daily})."]
     else:
         reason_parts = ["The first daily run opened 0 picks."]
 
@@ -674,7 +675,7 @@ def finish_onboarding(
     daily_outcome: str | None = None,
     commit_outcome: str | None = None,
 ) -> tuple[bool, str]:
-    """Post final summary, nopicks notice, or failure comment and close the setup issue (T27, T28)."""
+    """Post final summary, nopicks notice, or failure comment and close setup issue (T27, T28)."""
     base = Path(repo_root)
     status = _read_status(issue_number)
     apply_oc = _normalize_outcome(apply_outcome)
@@ -682,7 +683,11 @@ def finish_onboarding(
     commit_oc = _normalize_outcome(commit_outcome)
 
     # Outcome: failed (apply rejected, apply crashed, or missing status file)
-    if not status or status.get("ok") is not True or (apply_oc is not None and apply_oc != "success"):
+    if (
+        not status
+        or status.get("ok") is not True
+        or (apply_oc is not None and apply_oc != "success")
+    ):
         problems = (status or {}).get("problems") or [
             "Onboarding did not complete. Check the Actions tab for details."
         ]

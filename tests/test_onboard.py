@@ -350,7 +350,12 @@ class TestOnboard(unittest.TestCase):
                     {
                         "ok": True,
                         "problems": [],
-                        "summary": {"preset": "default", "topics_count": 6, "sources_count": 15, "timezone": "UTC"},
+                        "summary": {
+                            "preset": "default",
+                            "topics_count": 6,
+                            "sources_count": 15,
+                            "timezone": "UTC",
+                        },
                     },
                 )
 
@@ -373,7 +378,10 @@ class TestOnboard(unittest.TestCase):
                 _reset_repo(
                     [],
                     warnings=[
-                        "verify_models_degraded: key " + "AI" + "zaSyFAKEKEY1234567890 rejected " + ("x" * 700),
+                        "verify_models_degraded: key "
+                        + "AI"
+                        + "zaSyFAKEKEY1234567890 rejected "
+                        + ("x" * 700),
                     ],
                 )
                 gh = MagicMock()
