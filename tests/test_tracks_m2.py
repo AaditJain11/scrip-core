@@ -630,7 +630,8 @@ class TestTracksM2(unittest.TestCase):
                 repo / "sources.yaml", allowed_topics=prof.topics, require_track=True
             )
             self.assertEqual(len(srcs), 10)  # 8 verified ai-ml + 2 finance global
-            self.assertTrue(all(s.track == "finance" for s in srcs))
+            self.assertEqual(sum(1 for s in srcs if s.track == "ai-ml"), 8)
+            self.assertEqual(sum(1 for s in srcs if s.track == "finance"), 2)
 
     def test_source_add_track_region_rules_and_add_link_arxiv_id(self) -> None:
         self.assertEqual(extract_arxiv_ref("2002.05709"), "2002.05709")
