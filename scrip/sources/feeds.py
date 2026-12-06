@@ -134,7 +134,7 @@ def parse_feed_bytes(
     raw_bytes: bytes,
     source: SourceConfig,
     *,
-    timezone: str = "Asia/Kolkata",
+    timezone: str = "UTC",
     max_excerpt_chars: int = 600,
     max_items: int = 50,
 ) -> FeedParseResult:
@@ -220,6 +220,7 @@ def parse_feed_bytes(
                 triggered_by=None,
                 thin_excerpt=thin,
                 source_name=source.name,
+            track=source.track,
             )
         )
 
@@ -299,7 +300,7 @@ def fetch_source_feed(
     *,
     etag: str | None = None,
     last_modified: str | None = None,
-    timezone: str = "Asia/Kolkata",
+    timezone: str = "UTC",
     max_excerpt_chars: int = 600,
     max_items: int = 50,
     feed_url_override: str | None = None,

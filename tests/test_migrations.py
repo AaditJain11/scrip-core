@@ -40,25 +40,25 @@ class TestMigrations(unittest.TestCase):
             v = run_migrations(repo)
             self.assertEqual(v, CURRENT_SCHEMA_VERSION)
             after = yaml.safe_load(p.read_text(encoding="utf-8"))
-            self.assertEqual(after["schema_version"], 1)
+            self.assertEqual(after["schema_version"], CURRENT_SCHEMA_VERSION)
 
             # Second run is a no-op
-            self.assertEqual(run_migrations(repo), 1)
+            self.assertEqual(run_migrations(repo), CURRENT_SCHEMA_VERSION)
 
     def test_custom_migration_step_1_to_2_and_chain_0_to_2(self) -> None:
-        def _migrate_1_to_2(data: dict) -> dict:
-            data["interests"] = data["interests"] + " (migrated v2)"
+        def _migrate_2_to_3(data: dict) -> dict:
+            data["custom_marker"] = "migrated v3"
             return data
 
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             p = self._write_profile(repo, schema_version="__OMIT__")
-            steps = [*DEFAULT_MIGRATIONS, (1, 2, _migrate_1_to_2)]
-            v = run_migrations(repo, migrations=steps, current_version=2)
-            self.assertEqual(v, 2)
+            steps = [*DEFAULT_MIGRATIONS, (2, 3, _migrate_2_to_3)]
+            v = run_migrations(repo, migrations=steps, current_version=3)
+            self.assertEqual(v, 3)
             after = yaml.safe_load(p.read_text(encoding="utf-8"))
-            self.assertEqual(after["schema_version"], 2)
-            self.assertTrue(after["interests"].endswith("(migrated v2)"))
+            self.assertEqual(after["schema_version"], 3)
+            self.assertEqual(after["custom_marker"], "migrated v3")
 
     def test_newer_than_supported_aborts_without_write_and_opens_single_error_issue(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -98,22 +98,22 @@ class TestMigrations(unittest.TestCase):
             repo = Path(td)
             p = self._write_profile(repo, schema_version=0)
             before_bytes = p.read_bytes()
-            steps = [*DEFAULT_MIGRATIONS, (1, 2, _boom)]
+            steps = [*DEFAULT_MIGRATIONS, (2, 3, _boom)]
 
             gh = MagicMock()
             gh.list_scrip_issues.return_value = []
             with self.assertRaises(MigrationError):
                 run_migrations(
-                    repo, migrations=steps, current_version=2, gh_client=gh, today_str="2026-12-05"
+                    repo, migrations=steps, current_version=3, gh_client=gh, today_str="2026-12-05"
                 )
-            # File untouched even though 0->1 succeeded before 1->2 failed
+            # File untouched even though 0->1->2 succeeded before 2->3 failed
             self.assertEqual(p.read_bytes(), before_bytes)
             gh.create_issue.assert_called_once()
 
             # Locally without GITHUB_TOKEN/GITHUB_REPOSITORY: no GitHubClient constructed
             with patch.dict(os.environ, {}, clear=True):
                 with self.assertRaises(MigrationError):
-                    run_migrations(repo, migrations=steps, current_version=2)
+                    run_migrations(repo, migrations=steps, current_version=3)
             self.assertEqual(p.read_bytes(), before_bytes)
 
     def test_all_cli_entry_points_invoke_migrations_before_running(self) -> None:

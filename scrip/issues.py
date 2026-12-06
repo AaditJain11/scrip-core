@@ -28,6 +28,11 @@ SYSTEM_LABELS: tuple[str, ...] = (
     "scrip-error",
     "source-health",
     "add-link",
+    "scrip-check",
+    "scrip-check-result",
+    "scrip-setup",
+    "scrip-setup-failed",
+    "scrip-update",
 )
 
 DEFAULT_LABEL_COLORS: dict[str, str] = {
@@ -40,6 +45,11 @@ DEFAULT_LABEL_COLORS: dict[str, str] = {
     "scrip-error": "b60205",
     "source-health": "d93f0b",
     "add-link": "006b75",
+    "scrip-check": "0075ca",
+    "scrip-check-result": "c5def5",
+    "scrip-setup": "1d76db",
+    "scrip-setup-failed": "b60205",
+    "scrip-update": "0e8a16",
     "region:india": "ff9933",
     "region:global": "0e8a16",
     "lane:fresh": "fbca04",
@@ -48,6 +58,8 @@ DEFAULT_LABEL_COLORS: dict[str, str] = {
     "lane:research": "006b75",
     "lane:queue": "fef2c0",
     "lane:added": "bfdadc",
+    "track:finance": "0e8a16",
+    "track:ai-ml": "5319e7",
 }
 
 
@@ -64,16 +76,18 @@ def build_issue_title(pick: Pick) -> str:
 
 
 def build_issue_labels(pick: Pick) -> list[str]:
-    """B11.1: scrip, pick, role, kind:<kind>, region:<region>, lane:<lane>, [topic:<primary>]."""
+    """B11.1 / Tracks 5: scrip, pick, role, track:<id>, kind:<kind>, [region:<r>], lane:<lane>, [topic:<p>]."""
     it = pick.item
     labels = [
         "scrip",
         "pick",
         pick.role,
+        f"track:{it.track}",
         f"kind:{it.kind}",
-        f"region:{it.region}",
-        f"lane:{it.lane}",
     ]
+    if it.region:
+        labels.append(f"region:{it.region}")
+    labels.append(f"lane:{it.lane}")
     pt = primary_topic(it.topics)
     if pt:
         labels.append(f"topic:{pt}")
@@ -186,9 +200,14 @@ def render_pick_issue_body(
     reading_str = f"{it.reading_minutes} min" if it.reading_minutes is not None else "unknown"
     topics_str = ", ".join(it.topics) if it.topics else "none"
 
+    try:
+        track_display = profile.get_track_spec(it.track).display_name
+    except Exception:
+        track_display = it.track
+    region_seg = f" · **Region:** {it.region}" if it.region else ""
     lines = [
-        f"**Source:** {sname} · **Published:** {it.published or 'unknown'} "
-        f"· **Kind:** {it.kind} · **Region:** {it.region} · **Tier:** {it.tier}",
+        f"**Track:** {track_display} · **Source:** {sname} · **Published:** {it.published or 'unknown'} "
+        f"· **Kind:** {it.kind}{region_seg} · **Tier:** {it.tier}",
         f"**Access:** {it.access} · **Reading time:** {reading_str} · **Topics:** {topics_str}",
         "",
         f"**Read:** {it.url}",
@@ -222,6 +241,7 @@ def render_pick_issue_body(
             pick,
             open_threads=threads,
             recent_note_titles=recent_note_titles,
+            profile=profile,
         )
     )
     lines.append("")
@@ -381,6 +401,54 @@ class GitHubClient:
                 f"Failed to update #{issue_number} (HTTP {resp.status_code}): {resp.text[:300]}"
             )
         return resp.json()
+
+
+
+    def get_repo_info(self) -> dict[str, Any]:
+        """Fetch repository metadata (visibility, owner type) for Setup Check."""
+        resp = self.session.get(
+            f"{GITHUB_API_BASE}/repos/{self.repo}",
+            headers=self._headers,
+            timeout=20,
+        )
+        if resp.status_code != 200:
+            raise GitHubError(
+                f"Failed to fetch repo metadata (HTTP {resp.status_code}): {resp.text[:300]}"
+            )
+        return resp.json()
+
+    def get_latest_release(self, repo: str | None = None) -> dict[str, Any] | None:
+        """Fetch the latest non-draft, non-prerelease GitHub Release (returns None on 404)."""
+        target = repo or self.repo
+        resp = self.session.get(
+            f"{GITHUB_API_BASE}/repos/{target}/releases/latest",
+            headers=self._headers,
+            timeout=20,
+        )
+        if resp.status_code == 404:
+            return None
+        if resp.status_code != 200:
+            raise GitHubError(
+                f"Failed to fetch latest release for {target} (HTTP {resp.status_code}): "
+                f"{resp.text[:300]}"
+            )
+        return resp.json()
+
+    def tag_exists(self, tag: str, repo: str | None = None) -> bool:
+        """Verify a git tag ref exists on the target repository."""
+        target = repo or self.repo
+        resp = self.session.get(
+            f"{GITHUB_API_BASE}/repos/{target}/git/ref/tags/{tag}",
+            headers=self._headers,
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            return True
+        if resp.status_code == 404:
+            return False
+        raise GitHubError(
+            f"Failed to check tag {tag} on {target} (HTTP {resp.status_code}): {resp.text[:300]}"
+        )
 
 
 def create_pick_issues_idempotent(

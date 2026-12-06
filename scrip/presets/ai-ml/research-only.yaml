@@ -1,0 +1,16 @@
+name: Research papers only
+description: Uses arXiv AI and ML research papers only plus any feeds you add yourself.
+default_topics:
+  - llm-foundations
+  - agents-tool-use
+  - reinforcement-learning
+  - representation-learning
+  - generative-models
+  - evaluation-benchmarks
+  - interpretability-safety
+  - ml-systems-efficiency
+  - time-series-forecasting
+  - probabilistic-ml-statistics
+  - applied-ml-engineering
+  - optimization-theory
+sources: []

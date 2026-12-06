@@ -34,6 +34,51 @@ RANK_INSTRUCTION = (
 )
 
 
+
+def build_classify_instruction(profile: ProfileConfig) -> str:
+    """Build classify instruction from track catalog (byte-identical for finance-only, T12)."""
+    active = profile.active_tracks()
+    if len(active) == 1:
+        domain = profile.get_track_spec(active[0]).domain_label
+        return (
+            f"Label each {domain} reading item. Choose `kind` from "
+            "[news, analysis, explainer, research, story] and 1 to 3 `topics` from the allowed list. "
+            "Use only the title and excerpt."
+        )
+    return (
+        "Label each reading item. Choose `kind` from "
+        "[news, analysis, explainer, research, story] and 1 to 3 `topics` from the allowed list. "
+        "Use only the title and excerpt."
+    )
+
+
+def build_rank_instruction(profile: ProfileConfig) -> str:
+    """Build rank instruction from track catalog (byte-identical for finance-only, T12/T18)."""
+    active = profile.active_tracks()
+    base = (
+        "Score every candidate from 0 to 1 for how worthwhile it is for this reader to read today. "
+        "Weights: insight or surprise 0.30, explanatory quality 0.25, novelty to the reader "
+        "(not covered by recent notes) 0.20, fit with open threads 0.10, reading-time fit "
+        "(deep reads best at 10 to 30 minutes, skims 7 or fewer; unknown time scores 0.5) 0.10, "
+        "source tier fit 0.05."
+    )
+    if len(active) == 1:
+        extra = profile.get_track_spec(active[0]).prompt_rules.rank_penalty_rule
+        return (
+            f"{base} {extra} Use only the provided ids and return every "
+            "id exactly once."
+        )
+    rules_parts = [
+        f"[{tid}] {profile.get_track_spec(tid).prompt_rules.rank_penalty_rule}"
+        for tid in active
+    ]
+    return (
+        f"{base} Score each item on its own merits within its own track and do not compare "
+        f"across tracks (track balancing is handled separately). Track rules: "
+        f"{' '.join(rules_parts)} Use only the provided ids and return every id exactly once."
+    )
+
+
 @dataclass
 class Pick:
     item: Item
@@ -89,7 +134,7 @@ def classify_shortlist(
             "shortlist", json.dumps(payload_items, ensure_ascii=False), max_chars=40000
         )
         prompt = (
-            f"{CLASSIFY_INSTRUCTION}\n\n"
+            f"{build_classify_instruction(profile)}\n\n"
             f"Allowed topics: {json.dumps(profile.topics)}\n\n"
             f"Items:\n{wrapped}\n\n"
             'Return JSON: {"items": [{"id": "...", "kind": "...", "topics": ["..."]}]}'
@@ -216,11 +261,15 @@ def rank_shortlist(
         "candidates", json.dumps(cand_payload, ensure_ascii=False), max_chars=50000
     )
 
+    has_region = any(
+        profile.get_track_spec(t).region_enabled for t in profile.active_tracks()
+    )
+    region_line = f"Region target: {json.dumps(profile.region_mix)}\n" if has_region else ""
     prompt = (
-        f"{RANK_INSTRUCTION}\n\n"
+        f"{build_rank_instruction(profile)}\n\n"
         f"Reader interests: {profile.interests}\n"
         f"Reader level: {profile.level}\n"
-        f"Region target: {json.dumps(profile.region_mix)}\n"
+        f"{region_line}"
         f"3 neediest topics: {json.dumps(neediest)}\n"
         f"Open threads:\n{w_threads}\n"
         f"Recent note titles:\n{w_notes}\n"
@@ -304,10 +353,11 @@ def format_why_picked(
         created = th.get("created") or today_str
         base = f"Matches your thread {item.triggered_by} ({concept}) from {created}."
     elif item.lane == "archive":
-        pt = primary_topic(item.topics) or "finance"
+        pt = primary_topic(item.topics) or item.track
         base = f"Evergreen piece on {pt}, a topic you have read little of lately."
     elif item.lane == "research":
-        base = "Recent research from arXiv in your finance categories."
+        dom = "finance" if item.track == "finance" else item.track
+        base = f"Recent research from arXiv in your {dom} categories."
     elif item.lane == "added":
         base = f"You added this link on {today_str}."
     else:
@@ -418,7 +468,7 @@ def select_picks(
             published=q.get("published"),
             excerpt=str(q.get("excerpt") or ""),
             kind=str(q["kind"]),
-            region=str(q["region"]),
+            region=(str(q["region"]) if q.get("region") is not None else None),
             tier=str(q["tier"]),
             access=str(q["access"]),
             topics=list(q.get("topics") or []),
@@ -426,6 +476,7 @@ def select_picks(
             lane="queue",
             triggered_by=None,
             source_name=str(q.get("source_name") or q["source_id"]),
+            track=str(q.get("track") or "finance"),
         )
         if it.item_id in picked_ids:
             continue

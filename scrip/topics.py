@@ -100,30 +100,102 @@ def compute_topic_need(
     return needs
 
 
-def compute_region_share_7d(
+def compute_share_7d(
     stats: dict[str, Any],
+    field: str,
+    key: str,
     today_str: str,
-    region_window_days: int = 7,
+    window_days: int = 7,
+    *,
+    min_picks: int = 5,
+    eligible_keys: tuple[str, ...] | None = None,
 ) -> float | None:
-    """Global share over the last region_window_days; None if fewer than 5 picks (B8.4)."""
+    """Generic share of `key` within `stats.days[*][field]` over the last `window_days` days."""
     today = date.fromisoformat(today_str)
     days_map: dict[str, Any] = stats.get("days") or {}
-    india = 0
-    global_cnt = 0
+    key_count = 0
+    total = 0
     for day_str, day_data in days_map.items():
         try:
             d = date.fromisoformat(day_str)
         except ValueError:
             continue
         delta = (today - d).days
-        if 0 <= delta < region_window_days:
-            by_reg = day_data.get("by_region") or {}
-            india += int(by_reg.get("india", 0))
-            global_cnt += int(by_reg.get("global", 0))
-    total = india + global_cnt
-    if total < 5:
+        if 0 <= delta < window_days:
+            bucket = day_data.get(field) or {}
+            if not isinstance(bucket, dict):
+                continue
+            if eligible_keys is not None:
+                for ek in eligible_keys:
+                    cnt = int(bucket.get(ek, 0))
+                    total += cnt
+                    if ek == key:
+                        key_count += cnt
+            else:
+                for bk, bv in bucket.items():
+                    cnt = int(bv)
+                    total += cnt
+                    if bk == key:
+                        key_count += cnt
+    if total < min_picks:
         return None
-    return global_cnt / total
+    return key_count / total
+
+
+def compute_region_share_7d(
+    stats: dict[str, Any],
+    today_str: str,
+    region_window_days: int = 7,
+) -> float | None:
+    """Global share over finance picks that have a region in the last window_days (B8.4, T6)."""
+    return compute_share_7d(
+        stats,
+        "by_region",
+        "global",
+        today_str,
+        region_window_days,
+        min_picks=5,
+        eligible_keys=("india", "global"),
+    )
+
+
+def compute_track_counts_window(
+    stats: dict[str, Any],
+    active_tracks: list[str],
+    today_str: str,
+    window_days: int = 7,
+) -> dict[str, int]:
+    """Return rolling-window pick counts per active track from stats.json (Tracks 4.1)."""
+    today = date.fromisoformat(today_str)
+    days_map: dict[str, Any] = stats.get("days") or {}
+    counts: dict[str, int] = {tid: 0 for tid in active_tracks}
+    for day_str, day_data in days_map.items():
+        try:
+            d = date.fromisoformat(day_str)
+        except ValueError:
+            continue
+        delta = (today - d).days
+        if 0 <= delta < window_days:
+            by_track = day_data.get("by_track") or {}
+            if not isinstance(by_track, dict):
+                continue
+            for tid in active_tracks:
+                counts[tid] += int(by_track.get(tid, 0))
+    return counts
+
+
+def compute_track_share_7d(
+    stats: dict[str, Any],
+    active_tracks: list[str],
+    today_str: str,
+    window_days: int = 7,
+) -> dict[str, float]:
+    """Return rolling-window realized share per active track (0.0 when no picks yet)."""
+    counts = compute_track_counts_window(stats, active_tracks, today_str, window_days)
+    total = sum(counts.values())
+    if total == 0:
+        return {tid: 0.0 for tid in active_tracks}
+    return {tid: round(counts[tid] / total, 4) for tid in active_tracks}
 
 
 def prune_topics_cache(

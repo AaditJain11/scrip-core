@@ -237,7 +237,7 @@ class TestLanes(unittest.TestCase):
         threads = [
             {
                 "id": "t_1",
-                "concept": "QT and gilt market dynamics",
+                "concept": "QT gilt curve mechanics",
                 "type": "open_question",
                 "status": "open",
                 "boosted": True,
@@ -513,7 +513,7 @@ class TestLanes(unittest.TestCase):
         threads = [
             {
                 "id": "t_1",
-                "concept": "QT and gilt market dynamics",
+                "concept": "QT gilt curve mechanics",
                 "type": "curiosity",
                 "status": "open",
                 "boosted": True,

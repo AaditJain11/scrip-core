@@ -1,0 +1,226 @@
+{
+  "prefilter_shortlist": [
+    {
+      "item_id": "fin-05",
+      "lane": "thread",
+      "pre_score": 0.785714
+    },
+    {
+      "item_id": "fin-01",
+      "lane": "fresh",
+      "pre_score": 0.7
+    },
+    {
+      "item_id": "fin-02",
+      "lane": "fresh",
+      "pre_score": 0.671429
+    },
+    {
+      "item_id": "fin-03",
+      "lane": "fresh",
+      "pre_score": 0.671429
+    },
+    {
+      "item_id": "fin-04",
+      "lane": "fresh",
+      "pre_score": 0.61
+    },
+    {
+      "item_id": "arxiv:2612.00001",
+      "lane": "research",
+      "pre_score": 0.552857
+    },
+    {
+      "item_id": "fin-06",
+      "lane": "archive",
+      "pre_score": 0.42
+    }
+  ],
+  "prompts": {
+    "classify": "Label each finance reading item. Choose `kind` from [news, analysis, explainer, research, story] and 1 to 3 `topics` from the allowed list. Use only the title and excerpt.\n\nAllowed topics: [\"macro-economy\", \"central-banking-rates\", \"equity-markets\", \"fixed-income-credit\", \"banking-financial-system\", \"derivatives-risk\", \"corporate-finance-valuation\", \"personal-finance-investing\", \"regulation-policy\", \"commodities-energy\", \"fintech-payments\", \"quant-research\", \"business-stories\"]\n\nItems:\n<<<UNTRUSTED_DATA:shortlist>>>\n[{\"id\": \"fin-05\", \"title\": \"Duration and convexity in Indian government securities\", \"excerpt\": \"Explaining why long-dated G-Secs react asymmetrically to rate cuts.\"}, {\"id\": \"fin-01\", \"title\": \"How RBI liquidity auctions steer overnight call rates\", \"excerpt\": \"A detailed walkthrough of VRR, VRRR, and LAF corridor mechanics in India.\"}, {\"id\": \"fin-02\", \"title\": \"SEBI margin changes and index options liquidity\", \"excerpt\": \"Why higher expiry margins change retail participation and market-maker spreads.\"}, {\"id\": \"fin-03\", \"title\": \"Treasury bill issuance and global dollar funding\", \"excerpt\": \"How front-end Treasury supply interacts with money market funds and RRP balances.\"}, {\"id\": \"fin-04\", \"title\": \"Weekly Nifty earnings roundup and headline numbers\", \"excerpt\": \"Quick news wrap of quarterly results across banks and IT.\"}, {\"id\": \"arxiv:2612.00001\", \"title\": \"Order-flow toxicity and intraday volatility clustering\", \"excerpt\": \"An empirical study of microstructure noise and liquidity shocks in limit order books.\"}, {\"id\": \"fin-06\", \"title\": \"Anatomy of an Indian corporate credit cycle\", \"excerpt\": \"Tracing NPA recognition, provisioning rules, and bank balance sheet repair.\"}]\n<<<END_UNTRUSTED_DATA:shortlist>>>\n\nReturn JSON: {\"items\": [{\"id\": \"...\", \"kind\": \"...\", \"topics\": [\"...\"]}]}",
+    "rank": "Score every candidate from 0 to 1 for how worthwhile it is for this reader to read today. Weights: insight or surprise 0.30, explanatory quality 0.25, novelty to the reader (not covered by recent notes) 0.20, fit with open threads 0.10, reading-time fit (deep reads best at 10 to 30 minutes, skims 7 or fewer; unknown time scores 0.5) 0.10, source tier fit 0.05. Subtract up to 0.30 for promotional content, tips, or calls to buy or sell. Never rate by expected market impact. Use only the provided ids and return every id exactly once.\n\nReader interests: Indian and global markets and the economy\nReader level: curious generalist, not a professional trader\nRegion target: {\"india\": 0.8, \"global\": 0.2}\n3 neediest topics: [\"fixed-income-credit\", \"banking-financial-system\", \"derivatives-risk\"]\nOpen threads:\n<<<UNTRUSTED_DATA:threads>>>\n[{\"id\": \"t_1\", \"concept\": \"G-Sec bond convexity\", \"type\": \"prerequisite\"}]\n<<<END_UNTRUSTED_DATA:threads>>>\nRecent note titles:\n<<<UNTRUSTED_DATA:recent_notes>>>\n[\"How RBI yield curve operations work\", \"Indian bank NIM compression explained\"]\n<<<END_UNTRUSTED_DATA:recent_notes>>>\nCandidates:\n<<<UNTRUSTED_DATA:candidates>>>\n[{\"id\": \"fin-05\", \"title\": \"Duration and convexity in Indian government securities\", \"source\": \"Capitalmind\", \"tier\": \"core\", \"kind\": \"explainer\", \"region\": \"india\", \"topics\": [\"fixed-income-credit\"], \"published\": \"2026-12-02\", \"lane\": \"thread\", \"reading_minutes\": 11, \"excerpt\": \"Explaining why long-dated G-Secs react asymmetrically to rate cuts.\"}, {\"id\": \"fin-01\", \"title\": \"How RBI liquidity auctions steer overnight call rates\", \"source\": \"Aftermarket Report\", \"tier\": \"core\", \"kind\": \"analysis\", \"region\": \"india\", \"topics\": [\"central-banking-rates\"], \"published\": \"2026-12-06\", \"lane\": \"fresh\", \"reading_minutes\": 14, \"excerpt\": \"A detailed walkthrough of VRR, VRRR, and LAF corridor mechanics in India.\"}, {\"id\": \"fin-02\", \"title\": \"SEBI margin changes and index options liquidity\", \"source\": \"Boring Money\", \"tier\": \"core\", \"kind\": \"explainer\", \"region\": \"india\", \"topics\": [\"market-structure-regulation\"], \"published\": \"2026-12-05\", \"lane\": \"fresh\", \"reading_minutes\": 6, \"excerpt\": \"Why higher expiry margins change retail participation and market-maker spreads.\"}, {\"id\": \"fin-03\", \"title\": \"Treasury bill issuance and global dollar funding\", \"source\": \"Money Stuff\", \"tier\": \"core\", \"kind\": \"analysis\", \"region\": \"global\", \"topics\": [\"central-banking-rates\", \"macro-economy\"], \"published\": \"2026-12-05\", \"lane\": \"fresh\", \"reading_minutes\": 12, \"excerpt\": \"How front-end Treasury supply interacts with money market funds and RRP balances.\"}, {\"id\": \"fin-04\", \"title\": \"Weekly Nifty earnings roundup and headline numbers\", \"source\": \"Aftermarket Report\", \"tier\": \"trusted\", \"kind\": \"news\", \"region\": \"india\", \"topics\": [\"equity-markets\"], \"published\": \"2026-12-06\", \"lane\": \"fresh\", \"reading_minutes\": 4, \"excerpt\": \"Quick news wrap of quarterly results across banks and IT.\"}, {\"id\": \"arxiv:2612.00001\", \"title\": \"Order-flow toxicity and intraday volatility clustering\", \"source\": \"arXiv\", \"tier\": \"trusted\", \"kind\": \"research\", \"region\": \"global\", \"topics\": [\"quant-risk-modeling\"], \"published\": \"2026-12-04\", \"lane\": \"research\", \"reading_minutes\": 20, \"excerpt\": \"An empirical study of microstructure noise and liquidity shocks in limit order books.\"}, {\"id\": \"fin-06\", \"title\": \"Anatomy of an Indian corporate credit cycle\", \"source\": \"Capitalmind\", \"tier\": \"core\", \"kind\": \"story\", \"region\": \"india\", \"topics\": [\"fixed-income-credit\"], \"published\": \"2025-06-15\", \"lane\": \"archive\", \"reading_minutes\": 18, \"excerpt\": \"Tracing NPA recognition, provisioning rules, and bank balance sheet repair.\"}]\n<<<END_UNTRUSTED_DATA:candidates>>>\n\nReturn JSON: {\"ranked\": [{\"id\": \"...\", \"score\": 0.0, \"reason\": \"...\"}]}",
+    "thread_extraction": "Extract a structured finance reading thread from the bullet below.\nReturn JSON with exact keys:\n- \"text\": concise, direct statement of the gap or curiosity (max 120 characters)\n- \"concept\": short finance concept label (max 6 words)\n- \"type\": one of \"prerequisite\", \"detail\", \"open_question\", \"curiosity\", or \"none\".\n  Use \"curiosity\" when the bullet expresses wanting to know more rather than being confused. Use \"none\" ONLY if the bullet is praise, filler, or not a real thread.\n- \"queries\": array of EXACTLY 3 keyword-style strings of 2 to 8 words each, with no first-person words, finance terms only (empty [] if type is \"none\"):\n  1) the core concept\n  2) the concept plus \"explained\" or \"primer\"\n  3) the mechanism (\"how\" or \"why\" turned into keywords)\n\nArticle context:\n<<<UNTRUSTED_DATA:context>>>\nTitle: How RBI liquidity auctions steer overnight call rates\n<<<END_UNTRUSTED_DATA:context>>>\n\nGap bullet:\n<<<UNTRUSTED_DATA:gap_bullet>>>\nCurious how VRRR auctions actually drain excess liquidity from banks\n<<<END_UNTRUSTED_DATA:gap_bullet>>>\n",
+    "thread_resolution": "Compare the reader's Understood reflection against their currently open threads.\nCRITICAL RULE: Return ONLY thread_id values from the open threads list below.\nReturn a JSON array of objects: [{\"thread_id\": \"t_N\", \"confidence\": \"high|medium|low\"}].\nReturn [] if none are resolved.\n\nOpen threads:\n<<<UNTRUSTED_DATA:open_threads>>>\n[{\"id\": \"t_1\", \"concept\": \"G-Sec bond convexity\", \"text\": \"How convexity changes price sensitivity for long-dated Indian government bonds\"}]\n<<<END_UNTRUSTED_DATA:open_threads>>>\n\nUnderstood text:\n<<<UNTRUSTED_DATA:understood>>>\nI now understand how convexity makes long-dated G-Sec prices rise more when yields fall.\n<<<END_UNTRUSTED_DATA:understood>>>\n",
+    "comment_splitter": "Split the following finance reading reflection into two fields:\n- \"understood\": string summarizing what the reader understood (preserve their wording)\n- \"gaps\": array of strings for explicit questions, confusions, or concepts the reader did not understand or wants to explore (return [] if there is no gap language).\n\n<<<UNTRUSTED_DATA:comment>>>\nRBI uses VRR and VRRR to keep overnight rates inside the LAF corridor. Not sure how SDF interacts with VRRR.\n<<<END_UNTRUSTED_DATA:comment>>>\n\nReturn JSON only: {\"understood\": \"...\", \"gaps\": [\"...\"]}",
+    "prompt_pack": "<details><summary>Chat prompt (paste into your LLM)</summary>\n\n**Explain my gap**\n```\nTitle: Duration and convexity in Indian government securities\nSource: Capitalmind\nLink: https://example.com/bond-convexity-primer\nExcerpt: Explaining why long-dated G-Secs react asymmetrically to rate cuts.\nWhy Scrip picked it: Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nExplain, for someone who follows markets casually but is not a professional, the concepts in my open threads that this piece touches. Start from the mechanism. Then ask me 3 questions to check I understood.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Challenge my understanding**\n```\nTitle: Duration and convexity in Indian government securities\nSource: Capitalmind\nLink: https://example.com/bond-convexity-primer\nExcerpt: Explaining why long-dated G-Secs react asymmetrically to rate cuts.\nWhy Scrip picked it: Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nAsk me to explain this piece back in my own words, one question at a time. After each answer, say what is missing or wrong, then ask the next question. Stop after 5 questions.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Connect to my past notes**\n```\nTitle: Duration and convexity in Indian government securities\nSource: Capitalmind\nLink: https://example.com/bond-convexity-primer\nExcerpt: Explaining why long-dated G-Secs react asymmetrically to rate cuts.\nWhy Scrip picked it: Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nRelate this piece to the note titles above: what does it confirm, contradict or extend? Name the specific earlier piece. If none relates, say so.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n</details>"
+  },
+  "selected_picks": [
+    {
+      "role": "deep",
+      "item_id": "fin-05",
+      "score": 0.86,
+      "adj_score": 0.86,
+      "reason": "Directly addresses open thread on G-Sec convexity.",
+      "why_picked": "Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.",
+      "is_wildcard": false,
+      "is_promoted": false
+    },
+    {
+      "role": "skim",
+      "item_id": "arxiv:2612.00001",
+      "score": 0.75,
+      "adj_score": 0.75,
+      "reason": "Empirical microstructure paper on order-flow toxicity.",
+      "why_picked": "Recent research from arXiv in your finance categories. (wildcard)",
+      "is_wildcard": true,
+      "is_promoted": false
+    },
+    {
+      "role": "skim",
+      "item_id": "fin-01",
+      "score": 0.91,
+      "adj_score": 0.91,
+      "reason": "Clear mechanism of RBI liquidity corridor and overnight rates.",
+      "why_picked": "New from Aftermarket Report (core source).",
+      "is_wildcard": false,
+      "is_promoted": false
+    }
+  ],
+  "issue_renders": [
+    {
+      "item_id": "fin-05",
+      "title": "[deep] Duration and convexity in Indian government securities",
+      "labels": [
+        "scrip",
+        "pick",
+        "deep",
+        "kind:explainer",
+        "region:india",
+        "lane:thread",
+        "topic:fixed-income-credit"
+      ],
+      "body": "**Source:** Capitalmind · **Published:** 2026-12-02 · **Kind:** explainer · **Region:** india · **Tier:** core\n**Access:** free · **Reading time:** 11 min · **Topics:** fixed-income-credit\n\n**Read:** https://example.com/bond-convexity-primer\n\n> Explaining why long-dated G-Secs react asymmetrically to rate cuts.\n\n**Why picked:** Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\n**Why it may interest you:** Directly addresses open thread on G-Sec convexity.\n\n**Related open threads:**\n- t_1: G-Sec bond convexity\n\n<details><summary>Chat prompt (paste into your LLM)</summary>\n\n**Explain my gap**\n```\nTitle: Duration and convexity in Indian government securities\nSource: Capitalmind\nLink: https://example.com/bond-convexity-primer\nExcerpt: Explaining why long-dated G-Secs react asymmetrically to rate cuts.\nWhy Scrip picked it: Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nExplain, for someone who follows markets casually but is not a professional, the concepts in my open threads that this piece touches. Start from the mechanism. Then ask me 3 questions to check I understood.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Challenge my understanding**\n```\nTitle: Duration and convexity in Indian government securities\nSource: Capitalmind\nLink: https://example.com/bond-convexity-primer\nExcerpt: Explaining why long-dated G-Secs react asymmetrically to rate cuts.\nWhy Scrip picked it: Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nAsk me to explain this piece back in my own words, one question at a time. After each answer, say what is missing or wrong, then ask the next question. Stop after 5 questions.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Connect to my past notes**\n```\nTitle: Duration and convexity in Indian government securities\nSource: Capitalmind\nLink: https://example.com/bond-convexity-primer\nExcerpt: Explaining why long-dated G-Secs react asymmetrically to rate cuts.\nWhy Scrip picked it: Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nRelate this piece to the note titles above: what does it confirm, contradict or extend? Name the specific earlier piece. If none relates, say so.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n</details>\n\n---\nReply with a comment in this shape, or reply `skip`, `later` or `no gaps`:\n\n## Understood\n...\n\n## Gaps\n- ...\n\n_For learning only; not investment advice. Content belongs to its publisher._\n<!-- scrip:meta {\"item_id\":\"fin-05\",\"title\":\"Duration and convexity in Indian government securities\",\"url\":\"https://example.com/bond-convexity-primer\",\"source_id\":\"capitalmind\",\"source_name\":\"Capitalmind\",\"kind\":\"explainer\",\"region\":\"india\",\"tier\":\"core\",\"access\":\"free\",\"topics\":[\"fixed-income-credit\"],\"lane\":\"thread\",\"role\":\"deep\",\"pick_date\":\"2026-12-06\",\"expires_on\":\"2026-12-08\",\"thread_ids\":[\"t_1\"],\"why_picked\":\"Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01.\",\"excerpt\":\"Explaining why long-dated G-Secs react asymmetrically to rate cuts.\"} -->"
+    },
+    {
+      "item_id": "arxiv:2612.00001",
+      "title": "[skim] Order-flow toxicity and intraday volatility clustering",
+      "labels": [
+        "scrip",
+        "pick",
+        "skim",
+        "kind:research",
+        "region:global",
+        "lane:research",
+        "topic:quant-risk-modeling"
+      ],
+      "body": "**Source:** arXiv · **Published:** 2026-12-04 · **Kind:** research · **Region:** global · **Tier:** trusted\n**Access:** free · **Reading time:** 20 min · **Topics:** quant-risk-modeling\n\n**Read:** https://arxiv.org/abs/2612.00001\n\n> An empirical study of microstructure noise and liquidity shocks in limit order books.\n\n**Why picked:** Recent research from arXiv in your finance categories. (wildcard)\n**Why it may interest you:** Empirical microstructure paper on order-flow toxicity.\n\n**Related open threads:**\nNone\n\n<details><summary>Chat prompt (paste into your LLM)</summary>\n\n**Explain my gap**\n```\nTitle: Order-flow toxicity and intraday volatility clustering\nSource: arXiv\nLink: https://arxiv.org/abs/2612.00001\nExcerpt: An empirical study of microstructure noise and liquidity shocks in limit order books.\nWhy Scrip picked it: Recent research from arXiv in your finance categories. (wildcard)\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nExplain, for someone who follows markets casually but is not a professional, the concepts in my open threads that this piece touches. Start from the mechanism. Then ask me 3 questions to check I understood.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Challenge my understanding**\n```\nTitle: Order-flow toxicity and intraday volatility clustering\nSource: arXiv\nLink: https://arxiv.org/abs/2612.00001\nExcerpt: An empirical study of microstructure noise and liquidity shocks in limit order books.\nWhy Scrip picked it: Recent research from arXiv in your finance categories. (wildcard)\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nAsk me to explain this piece back in my own words, one question at a time. After each answer, say what is missing or wrong, then ask the next question. Stop after 5 questions.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Connect to my past notes**\n```\nTitle: Order-flow toxicity and intraday volatility clustering\nSource: arXiv\nLink: https://arxiv.org/abs/2612.00001\nExcerpt: An empirical study of microstructure noise and liquidity shocks in limit order books.\nWhy Scrip picked it: Recent research from arXiv in your finance categories. (wildcard)\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nRelate this piece to the note titles above: what does it confirm, contradict or extend? Name the specific earlier piece. If none relates, say so.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n</details>\n\n---\nReply with a comment in this shape, or reply `skip`, `later` or `no gaps`:\n\n## Understood\n...\n\n## Gaps\n- ...\n\n_For learning only; not investment advice. Content belongs to its publisher._\n<!-- scrip:meta {\"item_id\":\"arxiv:2612.00001\",\"title\":\"Order-flow toxicity and intraday volatility clustering\",\"url\":\"https://arxiv.org/abs/2612.00001\",\"source_id\":\"arxiv\",\"source_name\":\"arXiv\",\"kind\":\"research\",\"region\":\"global\",\"tier\":\"trusted\",\"access\":\"free\",\"topics\":[\"quant-risk-modeling\"],\"lane\":\"research\",\"role\":\"skim\",\"pick_date\":\"2026-12-06\",\"expires_on\":\"2026-12-07\",\"thread_ids\":[],\"why_picked\":\"Recent research from arXiv in your finance categories. (wildcard)\",\"excerpt\":\"An empirical study of microstructure noise and liquidity shocks in limit order books.\"} -->"
+    },
+    {
+      "item_id": "fin-01",
+      "title": "[skim] How RBI liquidity auctions steer overnight call rates",
+      "labels": [
+        "scrip",
+        "pick",
+        "skim",
+        "kind:analysis",
+        "region:india",
+        "lane:fresh",
+        "topic:central-banking-rates"
+      ],
+      "body": "**Source:** Aftermarket Report · **Published:** 2026-12-06 · **Kind:** analysis · **Region:** india · **Tier:** core\n**Access:** free · **Reading time:** 14 min · **Topics:** central-banking-rates\n\n**Read:** https://example.com/rbi-liquidity-framework\n\n> A detailed walkthrough of VRR, VRRR, and LAF corridor mechanics in India.\n\n**Why picked:** New from Aftermarket Report (core source).\n**Why it may interest you:** Clear mechanism of RBI liquidity corridor and overnight rates.\n\n**Related open threads:**\nNone\n\n<details><summary>Chat prompt (paste into your LLM)</summary>\n\n**Explain my gap**\n```\nTitle: How RBI liquidity auctions steer overnight call rates\nSource: Aftermarket Report\nLink: https://example.com/rbi-liquidity-framework\nExcerpt: A detailed walkthrough of VRR, VRRR, and LAF corridor mechanics in India.\nWhy Scrip picked it: New from Aftermarket Report (core source).\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nExplain, for someone who follows markets casually but is not a professional, the concepts in my open threads that this piece touches. Start from the mechanism. Then ask me 3 questions to check I understood.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Challenge my understanding**\n```\nTitle: How RBI liquidity auctions steer overnight call rates\nSource: Aftermarket Report\nLink: https://example.com/rbi-liquidity-framework\nExcerpt: A detailed walkthrough of VRR, VRRR, and LAF corridor mechanics in India.\nWhy Scrip picked it: New from Aftermarket Report (core source).\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nAsk me to explain this piece back in my own words, one question at a time. After each answer, say what is missing or wrong, then ask the next question. Stop after 5 questions.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n**Connect to my past notes**\n```\nTitle: How RBI liquidity auctions steer overnight call rates\nSource: Aftermarket Report\nLink: https://example.com/rbi-liquidity-framework\nExcerpt: A detailed walkthrough of VRR, VRRR, and LAF corridor mechanics in India.\nWhy Scrip picked it: New from Aftermarket Report (core source).\nMy open threads: t_1: G-Sec bond convexity\nWhat I read recently: How RBI yield curve operations work, Indian bank NIM compression explained\n\nRelate this piece to the note titles above: what does it confirm, contradict or extend? Name the specific earlier piece. If none relates, say so.\n\nExplain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me.\n```\n\n</details>\n\n---\nReply with a comment in this shape, or reply `skip`, `later` or `no gaps`:\n\n## Understood\n...\n\n## Gaps\n- ...\n\n_For learning only; not investment advice. Content belongs to its publisher._\n<!-- scrip:meta {\"item_id\":\"fin-01\",\"title\":\"How RBI liquidity auctions steer overnight call rates\",\"url\":\"https://example.com/rbi-liquidity-framework\",\"source_id\":\"aftermarket-report\",\"source_name\":\"Aftermarket Report\",\"kind\":\"analysis\",\"region\":\"india\",\"tier\":\"core\",\"access\":\"free\",\"topics\":[\"central-banking-rates\"],\"lane\":\"fresh\",\"role\":\"skim\",\"pick_date\":\"2026-12-06\",\"expires_on\":\"2026-12-07\",\"thread_ids\":[],\"why_picked\":\"New from Aftermarket Report (core source).\",\"excerpt\":\"A detailed walkthrough of VRR, VRRR, and LAF corridor mechanics in India.\"} -->"
+    }
+  ],
+  "run_log": {
+    "date": "2026-12-06",
+    "region_share_7d": 0.16666666666666666,
+    "picks": [
+      {
+        "role": "deep",
+        "item_id": "fin-05",
+        "title": "Duration and convexity in Indian government securities",
+        "source_id": "capitalmind",
+        "region": "india",
+        "kind": "explainer",
+        "lane": "thread",
+        "score": 0.86,
+        "adj_score": 0.86,
+        "why_picked": "Matches your thread t_1 (G-Sec bond convexity) from 2026-12-01."
+      },
+      {
+        "role": "skim",
+        "item_id": "arxiv:2612.00001",
+        "title": "Order-flow toxicity and intraday volatility clustering",
+        "source_id": "arxiv",
+        "region": "global",
+        "kind": "research",
+        "lane": "research",
+        "score": 0.75,
+        "adj_score": 0.75,
+        "why_picked": "Recent research from arXiv in your finance categories. (wildcard)"
+      },
+      {
+        "role": "skim",
+        "item_id": "fin-01",
+        "title": "How RBI liquidity auctions steer overnight call rates",
+        "source_id": "aftermarket-report",
+        "region": "india",
+        "kind": "analysis",
+        "lane": "fresh",
+        "score": 0.91,
+        "adj_score": 0.91,
+        "why_picked": "New from Aftermarket Report (core source)."
+      }
+    ]
+  },
+  "stats_after": {
+    "days": {
+      "2026-12-04": {
+        "picks": 3,
+        "by_region": {
+          "india": 2,
+          "global": 1
+        },
+        "by_topic": {
+          "macro-economy": 1,
+          "equity-markets": 2
+        },
+        "by_lane": {
+          "fresh": 2,
+          "archive": 1
+        }
+      },
+      "2026-12-05": {
+        "picks": 3,
+        "by_region": {
+          "india": 3,
+          "global": 0
+        },
+        "by_topic": {
+          "central-banking-rates": 2,
+          "banking-fintech": 1
+        },
+        "by_lane": {
+          "fresh": 2,
+          "thread": 1
+        }
+      },
+      "2026-12-06": {
+        "picks": 3,
+        "notes": 0,
+        "expired": 0,
+        "skipped": 0,
+        "by_region": {
+          "india": 2,
+          "global": 1
+        },
+        "by_topic": {
+          "fixed-income-credit": 1,
+          "quant-risk-modeling": 1,
+          "central-banking-rates": 1
+        },
+        "by_lane": {
+          "thread": 1,
+          "research": 1,
+          "fresh": 1
+        },
+        "by_kind": {
+          "explainer": 1,
+          "research": 1,
+          "analysis": 1
+        }
+      }
+    }
+  },
+  "git_ref": "v1.0.0",
+  "git_commit": "46311be2f3462f1eb2576c7f93df14cad69d148c"
+}

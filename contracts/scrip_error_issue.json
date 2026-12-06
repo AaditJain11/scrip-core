@@ -1,0 +1,7 @@
+{
+  "title": "[scrip-error] all sources failed on 2026-12-05",
+  "labels": [
+    "scrip-error"
+  ],
+  "body": "Every enabled feed in `sources.yaml` failed on 2026-12-05.\n\nCheck `runs/` and `source_state.json` for per-source errors."
+}

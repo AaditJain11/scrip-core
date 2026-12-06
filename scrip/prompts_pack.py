@@ -1,10 +1,14 @@
-"""Static 3-stance chat prompt pack for pick issues (PRD B11.4, B10.6 — no LLM)."""
+"""Static 3-stance chat prompt pack for pick issues (PRD B11.4, B10.6, Tracks 4.5 — no LLM)."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from scrip.ranker import Pick
+from scrip.tracks import load_track
+
+if TYPE_CHECKING:
+    from scrip.config import ProfileConfig
 
 SHARED_FOOTER = (
     "Explain mechanisms and context. Do not recommend buying or selling anything "
@@ -37,12 +41,22 @@ def build_chat_prompt_pack(
     *,
     open_threads: list[dict[str, Any]] | None = None,
     recent_note_titles: list[str] | None = None,
+    profile: ProfileConfig | None = None,
 ) -> str:
-    """Build the collapsed <details> static chat prompt pack matching B11.4 exactly."""
+    """Build the collapsed <details> static chat prompt pack using the track catalog (B11.4, 4.5)."""
     it = pick.item
     sname = it.source_name or it.source_id
     threads = open_threads or []
     notes = recent_note_titles or []
+
+    catalog_dir = profile.catalog_dir if profile is not None else None
+    try:
+        spec = load_track(it.track, catalog_dir=catalog_dir)
+        stances = tuple((s.label, s.body) for s in spec.prompt_rules.prompt_pack_stances)
+        footer = spec.prompt_rules.prompt_pack_footer
+    except Exception:
+        stances = STANCES
+        footer = SHARED_FOOTER
 
     ordered_threads = sorted(
         threads,
@@ -67,14 +81,14 @@ def build_chat_prompt_pack(
     )
 
     lines = ["<details><summary>Chat prompt (paste into your LLM)</summary>", ""]
-    for label, stance_body in STANCES:
+    for label, stance_body in stances:
         lines.append(f"**{label}**")
         lines.append("```")
         lines.append(header)
         lines.append("")
         lines.append(stance_body)
         lines.append("")
-        lines.append(SHARED_FOOTER)
+        lines.append(footer)
         lines.append("```")
         lines.append("")
     lines.append("</details>")

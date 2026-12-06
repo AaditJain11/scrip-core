@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scrip"
-version = "0.1.0"
+version = "1.1.0"
 description = "Curiosity-driven daily finance reading agent on GitHub"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,7 +25,7 @@ dev = [
 include = ["scrip*"]
 
 [tool.setuptools.package-data]
-scrip = ["presets/*.yaml"]
+scrip = ["presets/*.yaml", "presets/*/*.yaml", "tracks/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

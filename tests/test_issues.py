@@ -102,6 +102,7 @@ class TestIssues(unittest.TestCase):
                 "scrip",
                 "pick",
                 "deep",
+                "track:finance",
                 "kind:analysis",
                 "region:india",
                 "lane:fresh",
@@ -111,7 +112,7 @@ class TestIssues(unittest.TestCase):
         p2 = self._sample_pick(role="skim", topics=[])
         self.assertEqual(
             build_issue_labels(p2),
-            ["scrip", "pick", "skim", "kind:analysis", "region:india", "lane:fresh"],
+            ["scrip", "pick", "skim", "track:finance", "kind:analysis", "region:india", "lane:fresh"],
         )
 
     def test_body_snapshot_exact_order_and_meta_keys(self) -> None:

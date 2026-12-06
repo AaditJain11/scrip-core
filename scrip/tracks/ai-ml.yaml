@@ -1,0 +1,160 @@
+id: ai-ml
+display_name: AI and Machine Learning
+domain_label: AI and machine learning
+region_enabled: false
+arxiv_categories:
+  - cs.LG
+  - stat.ML
+  - cs.AI
+  - cs.CL
+  - cs.CV
+  - cs.NE
+allowed_arxiv_prefixes:
+  - cs.
+  - stat.
+arxiv_default_topic: llm-foundations
+topics:
+  llm-foundations:
+    - transformer
+    - attention
+    - scaling law
+    - pretraining
+    - post-training
+    - rlhf
+    - dpo
+    - tokenization
+    - context window
+    - moe
+  agents-tool-use:
+    - agent
+    - tool use
+    - function calling
+    - planning
+    - mcp
+    - multi-agent
+    - reasoning
+    - verifier
+    - code generation
+    - browser agent
+  reinforcement-learning:
+    - reinforcement learning
+    - policy gradient
+    - ppo
+    - grpo
+    - q-learning
+    - mdp
+    - reward model
+    - offline rl
+    - exploration
+    - world model
+  representation-learning:
+    - representation learning
+    - contrastive
+    - self-supervised
+    - embedding
+    - autoencoders
+    - manifold
+    - foundation model
+    - pretraining
+  generative-models:
+    - diffusion
+    - flow matching
+    - score-based
+    - autoregressive image
+    - video generation
+    - multimodal
+    - vae
+    - guidance
+    - sampling
+  evaluation-benchmarks:
+    - benchmark
+    - evaluation
+    - evals
+    - leaderboard
+    - contamination
+    - llm-as-a-judge
+    - calibration
+    - hallucination
+    - pass@k
+  interpretability-safety:
+    - mechanistic interpretability
+    - sparse autoencoder
+    - alignment
+    - red teaming
+    - jailbreak
+    - hallucination
+    - safety
+    - circuit
+  ml-systems-efficiency:
+    - quantization
+    - flashattention
+    - kv cache
+    - speculative decoding
+    - vllm
+    - triton
+    - cuda
+    - distributed training
+    - lora
+    - pruning
+  time-series-forecasting:
+    - time series
+    - forecasting
+    - state space
+    - mamba
+    - temporal
+    - regime shift
+    - anomaly detection
+    - chronos
+    - patchtst
+  probabilistic-ml-statistics:
+    - bayesian
+    - variational inference
+    - mcmc
+    - gaussian process
+    - conformal prediction
+    - causal inference
+    - uncertainty
+    - calibration
+  applied-ml-engineering:
+    - rag
+    - retrieval
+    - reranking
+    - production ml
+    - feature store
+    - drift
+    - latency
+    - distillation
+    - fine-tuning
+    - evaluation pipeline
+  optimization-theory:
+    - optimization
+    - adam
+    - muon
+    - learning rate
+    - loss landscape
+    - generalization
+    - grokking
+    - double descent
+    - convergence
+    - regularization
+blocked_keywords:
+  - ai will replace
+  - 10x your productivity
+  - prompt pack
+  - secret prompt
+  - make money with ai
+  - sponsored post
+  - affiliate link
+presets:
+  - default
+  - research-only
+prompt_rules:
+  rank_penalty_rule: "Subtract up to 0.30 for hype, press-release fluff, or unsubstantiated benchmark claims. Prefer clear mechanisms, ablations, and empirical rigor."
+  prompt_pack_footer: "Explain mechanisms, assumptions, and experimental evidence clearly. Do not restate the excerpt back to me."
+  prompt_pack_stances:
+    - label: Explain my gap
+      body: "Explain, for someone with a technical background exploring machine learning research, the concepts, mathematical intuition, and assumptions in my open threads that this paper or post touches. Start from the core mechanism and why prior methods fell short. Then ask me 3 questions to check I understood."
+    - label: Challenge my understanding
+      body: "Ask me to explain this paper or post back in my own words—covering the problem, method, key ablation or result, and main limitation—one question at a time. After each answer, say what is missing or imprecise, then ask the next question. Stop after 5 questions."
+    - label: Connect to my past notes
+      body: "Relate this paper or post to the note titles above: what does it confirm, contradict, or extend? Name the specific earlier piece and how the methods or findings differ. If none relates, say so."

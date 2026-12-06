@@ -341,7 +341,7 @@ class TestSelection(unittest.TestCase):
         threads = [
             {
                 "id": "t_1",
-                "concept": "QT and gilt market dynamics",
+                "concept": "QT gilt curve mechanics",
                 "type": "open_question",
                 "status": "open",
                 "created": "2026-12-04",

@@ -1,4 +1,4 @@
-"""WORKFLOW_API compatibility guard (Self-Host S9, Q2 Option B)."""
+"""WORKFLOW_API compatibility guard (Self-Host S9, S22)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import os
 from collections.abc import Mapping
 
 SUPPORTED_WORKFLOW_API = "1"
+OUTDATED_WORKFLOW_MSG = (
+    "Your workflow files are out of date. Copy the newest workflows from the template."
+)
 
 
 class WorkflowApiError(RuntimeError):
@@ -24,13 +27,8 @@ def check_workflow_api(env: Mapping[str, str] | None = None) -> None:
 
     if raw is None:
         if in_actions:
-            raise WorkflowApiError(
-                f"WORKFLOW_API is required in GitHub Actions (expected {SUPPORTED_WORKFLOW_API!r})."
-            )
+            raise WorkflowApiError(OUTDATED_WORKFLOW_MSG)
         return
 
     if raw.strip() != SUPPORTED_WORKFLOW_API:
-        raise WorkflowApiError(
-            f"Unsupported WORKFLOW_API={raw!r}; this scrip core requires "
-            f"WORKFLOW_API={SUPPORTED_WORKFLOW_API!r}."
-        )
+        raise WorkflowApiError(OUTDATED_WORKFLOW_MSG)

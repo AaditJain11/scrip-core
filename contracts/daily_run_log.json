@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-05",
+  "trigger": "schedule",
+  "started_at": "2026-12-05T07:00:00Z",
+  "finished_at": "2026-12-05T07:00:00Z",
+  "sources": [
+    {
+      "id": "aftermarket-report",
+      "status": "ok",
+      "items": 1,
+      "error": null
+    },
+    {
+      "id": "daily-brief",
+      "status": "ok",
+      "items": 1,
+      "error": null
+    },
+    {
+      "id": "varsity",
+      "status": "ok",
+      "items": 1,
+      "error": null
+    },
+    {
+      "id": "z-connect",
+      "status": "ok",
+      "items": 1,
+      "error": null
+    },
+    {
+      "id": "finshots",
+      "status": "ok",
+      "items": 1,
+      "error": null
+    },
+    {
+      "id": "damodaran",
+      "status": "ok",
+      "items": 1,
+      "error": null
+    },
+    {
+      "id": "bank-underground",
+      "status": "ok",
+      "items": 1,
+      "error": null
+    }
+  ],
+  "lane_counts": {
+    "fresh": 1,
+    "research": 0,
+    "thread": 0,
+    "archive": 0
+  },
+  "threads_searched": [],
+  "prefilter_count": 1,
+  "llm_calls": 2,
+  "llm_degraded": false,
+  "picks": [
+    {
+      "item_id": "a41c9e8276a3",
+      "role": "deep",
+      "lane": "fresh",
+      "source_id": "daily-brief",
+      "region": "india",
+      "topics": [
+        "central-banking-rates",
+        "fixed-income-credit"
+      ],
+      "why_picked": "New from The Daily Brief (core source)."
+    }
+  ],
+  "region_share_7d": null,
+  "topic_need": {
+    "macro-economy": 1.0,
+    "central-banking-rates": 1.0,
+    "equity-markets": 1.0,
+    "fixed-income-credit": 1.0,
+    "banking-financial-system": 1.0
+  },
+  "thread_deep_skipped_low_score": false,
+  "warnings": [
+    "fresh_window_relaxed_to_14d",
+    "research_window_relaxed_to_14d",
+    "rank_dropped_unknown_ids:1",
+    "rank_filled_missing_ids:1",
+    "global_shortfall"
+  ]
+}

@@ -1,0 +1,164 @@
+id: finance
+display_name: Finance and Markets
+domain_label: finance
+region_enabled: true
+arxiv_categories:
+  - q-fin.CP
+  - q-fin.EC
+  - q-fin.GN
+  - q-fin.MF
+  - q-fin.PM
+  - q-fin.PR
+  - q-fin.RM
+  - q-fin.ST
+  - q-fin.TR
+allowed_arxiv_prefixes:
+  - q-fin.
+arxiv_default_topic: quant-research
+topics:
+  macro-economy:
+    - gdp
+    - inflation
+    - cpi
+    - recession
+    - fiscal deficit
+    - unemployment
+    - trade deficit
+    - current account
+    - economic growth
+  central-banking-rates:
+    - rbi
+    - repo rate
+    - monetary policy
+    - mpc
+    - federal reserve
+    - fed
+    - ecb
+    - interest rate
+    - rate cut
+    - rate hike
+    - bond yield
+    - liquidity
+  equity-markets:
+    - nifty
+    - sensex
+    - stock market
+    - equities
+    - ipo
+    - fii
+    - dii
+    - earnings
+    - market rally
+    - index
+  fixed-income-credit:
+    - bond
+    - g-sec
+    - corporate bond
+    - credit rating
+    - yield curve
+    - debt market
+    - credit spread
+    - nbfc
+  banking-financial-system:
+    - bank
+    - banking
+    - npa
+    - deposits
+    - lending
+    - insurance
+    - financial system
+    - credit growth
+  derivatives-risk:
+    - options
+    - futures
+    - derivatives
+    - hedging
+    - volatility
+    - vix
+    - risk management
+    - swaps
+  corporate-finance-valuation:
+    - valuation
+    - dcf
+    - balance sheet
+    - cash flow
+    - capital allocation
+    - merger
+    - acquisition
+    - buyback
+    - dividend
+    - private equity
+  personal-finance-investing:
+    - mutual fund
+    - sip
+    - retirement
+    - portfolio
+    - asset allocation
+    - index fund
+    - etf
+    - tax planning
+  regulation-policy:
+    - sebi
+    - regulator
+    - regulation
+    - budget
+    - tax policy
+    - circular
+    - compliance
+    - policy
+  commodities-energy:
+    - oil
+    - crude
+    - gold
+    - silver
+    - commodity
+    - opec
+    - natural gas
+    - copper
+    - energy prices
+  fintech-payments:
+    - upi
+    - fintech
+    - payments
+    - npci
+    - wallet
+    - neobank
+    - credit card
+  quant-research:
+    - quantitative
+    - factor model
+    - backtest
+    - machine learning
+    - stochastic
+    - portfolio optimization
+    - time series
+    - asset pricing
+  business-stories:
+    - history of
+    - case study
+    - rise and fall
+    - how it works
+    - founder
+    - supply chain
+    - industry deep dive
+blocked_keywords:
+  - stock tips
+  - buy now
+  - multibagger
+  - target price
+  - hot stock
+  - guaranteed returns
+presets:
+  - india
+  - global
+  - blank
+prompt_rules:
+  rank_penalty_rule: "Subtract up to 0.30 for promotional content, tips, or calls to buy or sell. Never rate by expected market impact."
+  prompt_pack_footer: "Explain mechanisms and context. Do not recommend buying or selling anything and do not give investment advice. Do not restate the excerpt back to me."
+  prompt_pack_stances:
+    - label: Explain my gap
+      body: "Explain, for someone who follows markets casually but is not a professional, the concepts in my open threads that this piece touches. Start from the mechanism. Then ask me 3 questions to check I understood."
+    - label: Challenge my understanding
+      body: "Ask me to explain this piece back in my own words, one question at a time. After each answer, say what is missing or wrong, then ask the next question. Stop after 5 questions."
+    - label: Connect to my past notes
+      body: "Relate this piece to the note titles above: what does it confirm, contradict or extend? Name the specific earlier piece. If none relates, say so."

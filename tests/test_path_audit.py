@@ -43,7 +43,7 @@ class TestPathAudit(unittest.TestCase):
             prev_cwd = os.getcwd()
             try:
                 os.chdir(workdir)
-                self.assertEqual(run_migrations(), 1)
+                self.assertEqual(run_migrations(), 2)
                 prof = load_profile()
                 srcs = load_sources(allowed_topics=prof.topics)
                 self.assertEqual(prof.owner_github_username, "test-owner")

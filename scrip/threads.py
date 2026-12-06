@@ -99,18 +99,20 @@ def extract_single_thread(
     bullet: str,
     note_context: str,
     llm_client: GeminiClient,
+    *,
+    domain_label: str = "finance",
 ) -> dict[str, Any]:
-    """B10.4: extract a structured finance reading thread (including curiosity) using lite model."""
+    """B10.4 / Tracks 4.5: extract a structured reading thread using lite model."""
     prompt = (
-        "Extract a structured finance reading thread from the bullet below.\n"
+        f"Extract a structured {domain_label} reading thread from the bullet below.\n"
         "Return JSON with exact keys:\n"
         '- "text": concise, direct statement of the gap or curiosity (max 120 characters)\n'
-        '- "concept": short finance concept label (max 6 words)\n'
+        f'- "concept": short {domain_label} concept label (max 6 words)\n'
         '- "type": one of "prerequisite", "detail", "open_question", "curiosity", or "none".\n'
         '  Use "curiosity" when the bullet expresses wanting to know more rather than being '
         'confused. Use "none" ONLY if the bullet is praise, filler, or not a real thread.\n'
         '- "queries": array of EXACTLY 3 keyword-style strings of 2 to 8 words each, with no '
-        'first-person words, finance terms only (empty [] if type is "none"):\n'
+        f'first-person words, {domain_label} terms only (empty [] if type is "none"):\n'
         "  1) the core concept\n"
         '  2) the concept plus "explained" or "primer"\n'
         '  3) the mechanism ("how" or "why" turned into keywords)\n\n'
@@ -128,6 +130,8 @@ def reconcile_threads_for_note(
     note_context: str,
     created_date: str,
     llm_client: GeminiClient | None,
+    domain_label: str = "finance",
+    source_track: str | None = None,
 ) -> ExtractionOutcome:
     """Extract new threads (max 5 per note) and reconcile edits without duplicating."""
     outcome = ExtractionOutcome()
@@ -163,7 +167,7 @@ def reconcile_threads_for_note(
 
     for bullet in bullets_to_extract:
         try:
-            extracted = extract_single_thread(bullet, note_context, llm_client)
+            extracted = extract_single_thread(bullet, note_context, llm_client, domain_label=domain_label)
         except LLMError as exc:
             logger.warning("thread_extraction_fallback: %s", str(exc)[:160])
             outcome.pending_extraction = True
@@ -190,6 +194,7 @@ def reconcile_threads_for_note(
                 "resolution_confidence": None,
                 "stale_since": None,
                 "boosted": False,
+                **({"track": source_track} if source_track else {}),
             }
         )
         outcome.created_ids.append(tid)

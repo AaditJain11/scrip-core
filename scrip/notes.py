@@ -37,6 +37,7 @@ from scrip.threads import (
     parse_gap_bullets,
     reconcile_threads_for_note,
 )
+from scrip.update_check import handle_update_command
 from scrip.workflow_api import WorkflowApiError, check_workflow_api
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ _STEERING_SLASH_RE = re.compile(r"^/(more|mute)(?:\s+(.*))?$", re.IGNORECASE)
 _SOURCE_SLASH_RE = re.compile(r"^/source(?:\s+(.*))?$", re.IGNORECASE)
 _PROMOTE_SLASH_RE = re.compile(r"^/promote(?:\s+(.*))?$", re.IGNORECASE)
 _UNQUEUE_SLASH_RE = re.compile(r"^/unqueue(?:\s+(.*))?$", re.IGNORECASE)
+_UPDATE_SLASH_RE = re.compile(r"^/update(?:\s+(.*))?$", re.IGNORECASE)
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 VALID_COMMANDS_REPLY = (
@@ -71,7 +73,8 @@ VALID_COMMANDS_REPLY = (
     "- `/promote <item_id> [deep]`, `/unqueue <item_id>`\n"
     "- `/more <topic>`, `/mute <topic>`\n"
     "- `/source add <https feed url> <india|global> <core|trusted|experimental>`\n"
-    "- `/source drop <source id>`, `/source tier <source id> <core|trusted|experimental>`"
+    "- `/source drop <source id>`, `/source tier <source id> <core|trusted|experimental>`\n"
+    "- `/update` (on a `scrip-update` issue)"
 )
 
 
@@ -187,7 +190,7 @@ def split_unstructured_with_llm(
 ) -> ParsedReflection:
     """B10.3: use lite model to split prose without headings (R16, R19)."""
     prompt = (
-        "Split the following finance reading reflection into two fields:\n"
+        "Split the following reading reflection into two fields:\n"
         '- "understood": string summarizing what the reader understood (preserve their wording)\n'
         '- "gaps": array of strings for explicit questions, confusions, or concepts the reader '
         "did not understand or wants to explore (return [] if there is no gap language).\n\n"
@@ -495,6 +498,20 @@ def handle_issue_comment_event(
                 write_json_atomic(queue_path, queue)
             if gh_client is not None:
                 gh_client.add_comment(issue_number, msg)
+            return CommentOutcome(action="slash_cmd", confirmation=msg)
+
+        m_upd = _UPDATE_SLASH_RE.match(stripped)
+        if m_upd:
+            updated, msg = handle_update_command(
+                issue_labels=labels,
+                issue_body=str(issue.get("body") or ""),
+                repo_root=repo_root,
+                gh_client=gh_client,
+            )
+            if gh_client is not None:
+                gh_client.add_comment(issue_number, msg)
+                if updated:
+                    gh_client.close_issue(issue_number)
             return CommentOutcome(action="slash_cmd", confirmation=msg)
 
         if gh_client is not None:

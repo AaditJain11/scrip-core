@@ -37,6 +37,7 @@ from scrip.topics import (
     clean_expired_steering,
     compute_region_share_7d,
     compute_topic_need,
+    compute_track_share_7d,
     primary_topic,
 )
 from scrip.workflow_api import WorkflowApiError, check_workflow_api
@@ -59,12 +60,14 @@ def _increment_stats_for_picks(
             "expired": 0,
             "skipped": 0,
             "by_region": {"india": 0, "global": 0},
+            "by_track": {},
             "by_topic": {},
             "by_lane": {},
             "by_kind": {},
         },
     )
     by_region = day.setdefault("by_region", {"india": 0, "global": 0})
+    by_track = day.setdefault("by_track", {})
     by_topic = day.setdefault("by_topic", {})
     by_lane = day.setdefault("by_lane", {})
     by_kind = day.setdefault("by_kind", {})
@@ -72,7 +75,9 @@ def _increment_stats_for_picks(
     for pick in created_picks:
         it = pick.item
         day["picks"] = int(day.get("picks", 0)) + 1
-        by_region[it.region] = int(by_region.get(it.region, 0)) + 1
+        if it.region:
+            by_region[it.region] = int(by_region.get(it.region, 0)) + 1
+        by_track[it.track] = int(by_track.get(it.track, 0)) + 1
         pt = primary_topic(it.topics)
         if pt:
             by_topic[pt] = int(by_topic.get(pt, 0)) + 1
@@ -375,6 +380,7 @@ def run_daily(
                         "title": p.item.title,
                         "url": p.item.url,
                         "source_id": p.item.source_id,
+                "track": p.item.track,
                         "kind": p.item.kind,
                         "region": p.item.region,
                         "tier": p.item.tier,

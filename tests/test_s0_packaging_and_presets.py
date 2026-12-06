@@ -18,7 +18,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 class TestS0PackagingAndPresets(unittest.TestCase):
     def test_package_version_and_pyproject_pins(self) -> None:
-        self.assertEqual(scrip.__version__, "0.1.0")
+        self.assertRegex(scrip.__version__, r"^[0-9]+\.[0-9]+\.[0-9]+$")
         # Locate pyproject.toml in repo checkout; skip only if absent in isolated wheel
         candidate = Path(__file__).resolve().parent.parent / "pyproject.toml"
         if not candidate.exists():

@@ -1,0 +1,8 @@
+{
+  "title": "Scrip v0.9.0 is available",
+  "labels": [
+    "scrip",
+    "scrip-update"
+  ],
+  "body": "A new version of Scrip (`v0.9.0`) is available from `AaditJain11/scrip-core`.\n\n```text\n## What's new\n- Improved onboarding diagnostics.\n\n## Action needed\n- None.\n```\n\nReply `/update` to switch.\n\n<!-- scrip:update {\"version\":\"v0.9.0\"} -->\n"
+}

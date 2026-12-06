@@ -32,7 +32,7 @@ class Candidate:
 
 @dataclass
 class Item:
-    """Normalized finance reading item (PRD B11.3). Never stores full article text."""
+    """Normalized reading item (PRD B11.3, Tracks T3/T6). Never stores full article text."""
 
     item_id: str
     url: str
@@ -41,7 +41,7 @@ class Item:
     published: str | None
     excerpt: str
     kind: str
-    region: str
+    region: str | None
     tier: str
     access: str
     topics: list[str] = field(default_factory=list)
@@ -50,6 +50,7 @@ class Item:
     triggered_by: str | None = None
     thin_excerpt: bool = False
     source_name: str = ""
+    track: str = "finance"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
