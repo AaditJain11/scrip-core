@@ -28,6 +28,7 @@ from scrip.sources.http import PoliteHttpClient
 from scrip.sources_mgmt import (
     ResolverFn,
     handle_source_command,
+    handle_split_command,
     handle_steering_command,
 )
 from scrip.store import read_json, write_json_atomic
@@ -64,6 +65,7 @@ _SOURCE_SLASH_RE = re.compile(r"^/source(?:\s+(.*))?$", re.IGNORECASE)
 _PROMOTE_SLASH_RE = re.compile(r"^/promote(?:\s+(.*))?$", re.IGNORECASE)
 _UNQUEUE_SLASH_RE = re.compile(r"^/unqueue(?:\s+(.*))?$", re.IGNORECASE)
 _UPDATE_SLASH_RE = re.compile(r"^/update(?:\s+(.*))?$", re.IGNORECASE)
+_SPLIT_SLASH_RE = re.compile(r"^/split(?:\s+(.*))?$", re.IGNORECASE)
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 VALID_COMMANDS_REPLY = (
@@ -72,7 +74,8 @@ VALID_COMMANDS_REPLY = (
     "- `/resolve t_<n>`, `/drop t_<n>`, `/boost t_<n>`\n"
     "- `/promote <item_id> [deep]`, `/unqueue <item_id>`\n"
     "- `/more <topic>`, `/mute <topic>`\n"
-    "- `/source add <https feed url> <india|global> <core|trusted|experimental>`\n"
+    "- `/split <track>=<pct> <track>=<pct>` (or `/split <track> <pct>` with two tracks)\n"
+    "- `/source add <https feed url> <track> <core|trusted|experimental> [india|global]`\n"
     "- `/source drop <source id>`, `/source tier <source id> <core|trusted|experimental>`\n"
     "- `/update` (on a `scrip-update` issue)"
 )
@@ -453,6 +456,17 @@ def handle_issue_comment_event(
             )
             if changed:
                 write_json_atomic(steering_path, steering)
+            if gh_client is not None:
+                gh_client.add_comment(issue_number, msg)
+            return CommentOutcome(action="slash_cmd", confirmation=msg)
+
+        m_split = _SPLIT_SLASH_RE.match(stripped)
+        if m_split:
+            _ok, msg = handle_split_command(
+                (m_split.group(1) or "").strip(),
+                profile,
+                repo_root=repo_root,
+            )
             if gh_client is not None:
                 gh_client.add_comment(issue_number, msg)
             return CommentOutcome(action="slash_cmd", confirmation=msg)

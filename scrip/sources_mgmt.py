@@ -16,7 +16,7 @@ from urllib.parse import urljoin, urlsplit
 import requests
 import yaml
 
-from scrip.config import ProfileConfig, SourceConfig, load_sources
+from scrip.config import ArchiveConfig, ProfileConfig, SourceConfig, load_sources
 from scrip.sources.feeds import parse_feed_bytes
 from scrip.sources.http import MAX_FEED_BYTES, FetchError, PoliteHttpClient
 
@@ -302,15 +302,43 @@ def handle_source_command(
         return True, f"Set {target_id} to {new_tier}."
 
     if sub == "add":
-        if len(tokens) != 4:
+        if len(tokens) not in (4, 5):
             return _reject(
-                "usage: /source add <https feed url> <india|global> <core|trusted|experimental>"
+                "usage: /source add <https feed url> <track> "
+                "<core|trusted|experimental> [india|global]"
             )
-        raw_url, raw_region, raw_tier = tokens[1], tokens[2].lower(), tokens[3].lower()
-        if raw_region not in _ALLOWED_REGIONS:
-            return _reject("region must be india or global")
-        if raw_tier not in _ALLOWED_TIERS:
-            return _reject("tier must be core, trusted, or experimental")
+        catalog = profile.get_catalog()
+        raw_url = tokens[1]
+        tok2 = tokens[2].lower()
+        tok3 = tokens[3].lower()
+
+        if len(tokens) == 4 and tok2 in _ALLOWED_REGIONS and tok3 in _ALLOWED_TIERS:
+            # Backward-compatible legacy finance form: /source add <url> <india|global> <tier>
+            raw_track = "finance"
+            raw_tier = tok3
+            raw_region: str | None = tok2
+        else:
+            raw_track = tok2
+            raw_tier = tok3
+            if raw_track not in catalog:
+                return _reject(
+                    f"unknown track '{raw_track}' (expected one of {', '.join(sorted(catalog))})"
+                )
+            if raw_tier not in _ALLOWED_TIERS:
+                return _reject("tier must be core, trusted, or experimental")
+            spec = catalog[raw_track]
+            if spec.region_enabled:
+                if len(tokens) != 5:
+                    return _reject(
+                        f"region (india or global) is required for track '{raw_track}'"
+                    )
+                raw_region = tokens[4].lower()
+                if raw_region not in _ALLOWED_REGIONS:
+                    return _reject("region must be india or global")
+            else:
+                if len(tokens) == 5:
+                    return _reject(f"region is not allowed for track '{raw_track}'")
+                raw_region = None
         if len(raw_sources) >= MAX_SOURCES:
             return _reject(f"maximum of {MAX_SOURCES} sources reached")
 
@@ -355,10 +383,9 @@ def handle_source_command(
             kind_mode="auto",
             access="unknown",
             topic_hints=[],
-            archive=load_sources(sources_path, allowed_topics=profile.topics)[0].archive.__class__(
-                enabled=False, type="none", url=None
-            ),
+            archive=ArchiveConfig(enabled=False, type="none", url=None),
             enabled=True,
+            track=raw_track,
         )
         try:
             parsed = parse_feed_bytes(
@@ -390,6 +417,7 @@ def handle_source_command(
             "name": name,
             "homepage": homepage,
             "feed_url": final_url,
+            "track": raw_track,
             "region": raw_region,
             "tier": raw_tier,
             "default_kind": "analysis",
@@ -406,3 +434,108 @@ def handle_source_command(
         return True, f"Added source {src_id}. First titles: {' | '.join(first_titles)}"
 
     return _reject(f"unknown /source subcommand '{sub}'")
+
+
+def handle_split_command(
+    args_text: str,
+    profile: ProfileConfig,
+    *,
+    repo_root: Path = Path("."),
+) -> tuple[bool, str]:
+    """Handle /split command (Tracks section 5): rewrite track_mix in profile.yaml."""
+    usage = (
+        "Invalid /split command. Use `/split <track>=<pct> <track>=<pct>` "
+        "(multiples of 10, each at least 10, summing to 100) or `/split <track> <pct>` "
+        "when exactly two tracks are active."
+    )
+    tokens = (args_text or "").strip().split()
+    if not tokens:
+        return False, usage
+
+    active = profile.active_tracks()
+    configured = set(profile.tracks.keys())
+    catalog = profile.get_catalog()
+    parsed_pcts: dict[str, int] = {}
+
+    if len(tokens) == 2 and "=" not in tokens[0] and "=" not in tokens[1]:
+        if len(active) != 2:
+            return False, (
+                f"Shorthand `/split <track> <pct>` requires exactly two active tracks "
+                f"(currently active: {', '.join(active)}). {usage}"
+            )
+        t_given = tokens[0].strip().lower()
+        if t_given not in active:
+            return False, (
+                f"Unknown or inactive track `{t_given}`. "
+                f"Active tracks: {', '.join(active)}. {usage}"
+            )
+        try:
+            pct = int(tokens[1])
+        except ValueError:
+            return False, usage
+        if pct < 10 or pct > 90 or pct % 10 != 0:
+            return False, usage
+        other = [t for t in active if t != t_given][0]
+        parsed_pcts[t_given] = pct
+        parsed_pcts[other] = 100 - pct
+    else:
+        for tok in tokens:
+            if "=" not in tok:
+                return False, usage
+            k_raw, v_raw = tok.split("=", 1)
+            tid = k_raw.strip().lower()
+            if not tid or tid not in catalog or tid not in configured:
+                valid_t = (
+                    ", ".join(sorted(configured)) if configured else ", ".join(sorted(catalog))
+                )
+                return False, (
+                    f"Unknown or unconfigured track `{tid}`. "
+                    f"Configured tracks: {valid_t}. {usage}"
+                )
+            if tid in parsed_pcts:
+                return False, f"Duplicate track `{tid}`. {usage}"
+            try:
+                pct = int(v_raw.strip().rstrip("%"))
+            except ValueError:
+                return False, usage
+            if pct < 10 or pct > 100 or pct % 10 != 0:
+                return False, usage
+            parsed_pcts[tid] = pct
+
+    if sum(parsed_pcts.values()) != 100:
+        return False, f"Percentages must sum to 100 (got {sum(parsed_pcts.values())}). {usage}"
+
+    profile_path = Path(repo_root) / "profile.yaml"
+    if not profile_path.exists():
+        return False, "profile.yaml not found."
+    raw_prof = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
+    if not isinstance(raw_prof, dict) or raw_prof.get("schema_version", 1) < 2:
+        return False, "profile.yaml must be schema_version 2 before running /split."
+
+    new_mix = {tid: round(pct / 100.0, 2) for tid, pct in parsed_pcts.items()}
+    raw_prof["track_mix"] = new_mix
+
+    # Atomic write via temp file in same directory
+    rendered = yaml.safe_dump(
+        raw_prof, sort_keys=False, default_flow_style=False, allow_unicode=True
+    )
+    fd, tmp_name = tempfile.mkstemp(dir=str(profile_path.parent), prefix=".profile_", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(rendered)
+        os.replace(tmp_name, profile_path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+    parts = [f"{tid} {pct}%" for tid, pct in parsed_pcts.items()]
+    if len(parts) == 1:
+        summary_str = parts[0]
+    elif len(parts) == 2:
+        summary_str = f"{parts[0]} and {parts[1]}"
+    else:
+        summary_str = ", ".join(parts[:-1]) + f", and {parts[-1]}"
+    return True, f"Track mix set to {summary_str}."

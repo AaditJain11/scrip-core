@@ -167,7 +167,9 @@ def reconcile_threads_for_note(
 
     for bullet in bullets_to_extract:
         try:
-            extracted = extract_single_thread(bullet, note_context, llm_client, domain_label=domain_label)
+            extracted = extract_single_thread(
+                bullet, note_context, llm_client, domain_label=domain_label
+            )
         except LLMError as exc:
             logger.warning("thread_extraction_fallback: %s", str(exc)[:160])
             outcome.pending_extraction = True

@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "problems": [
+    "track_mix.ai-ml: weight must be a multiple of 0.1 and at least 0.1 (got 0.65).",
+    "track_mix.finance: weight must be a multiple of 0.1 and at least 0.1 (got 0.35).",
+    "tracks.ai-ml.preset: must be one of ['default', 'research-only'].",
+    "tracks.ai-ml.topics: select at least 3 valid topics.",
+    "tracks.ai-ml.interests: must be at most 200 characters (got 201).",
+    "tracks.ai-ml.region_mix: not allowed for track 'ai-ml' (region_enabled=false).",
+    "level: must be one of ['learning the basics', 'curious generalist', 'experienced'].",
+    "timezone: invalid IANA timezone 'Mars/Olympus'."
+  ]
+}

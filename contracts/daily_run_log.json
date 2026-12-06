@@ -63,6 +63,7 @@
       "role": "deep",
       "lane": "fresh",
       "source_id": "daily-brief",
+      "track": "finance",
       "region": "india",
       "topics": [
         "central-banking-rates",
@@ -72,6 +73,9 @@
     }
   ],
   "region_share_7d": null,
+  "track_share_7d": {
+    "finance": 1.0
+  },
   "topic_need": {
     "macro-economy": 1.0,
     "central-banking-rates": 1.0,

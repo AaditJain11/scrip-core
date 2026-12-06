@@ -37,6 +37,7 @@ from scrip.topics import (
     clean_expired_steering,
     compute_region_share_7d,
     compute_topic_need,
+    compute_track_counts_window,
     compute_track_share_7d,
     primary_topic,
 )
@@ -335,6 +336,9 @@ def run_daily(
     warnings.extend(rank_warnings)
 
     promoted = [q for q in queue if q.get("promote") in ("deep", "skim")]
+    track_counts_7d = compute_track_counts_window(
+        stats, profile.active_tracks(), today_str, profile.limits.track_window_days
+    )
     sel = select_picks(
         shortlist,
         scores,
@@ -345,6 +349,7 @@ def run_daily(
         open_threads=open_threads,
         promoted_entries=promoted,
         llm_degraded=llm_degraded,
+        track_counts_7d=track_counts_7d,
     )
     warnings.extend(sel.warnings)
 
@@ -380,7 +385,7 @@ def run_daily(
                         "title": p.item.title,
                         "url": p.item.url,
                         "source_id": p.item.source_id,
-                "track": p.item.track,
+                        "track": p.item.track,
                         "kind": p.item.kind,
                         "region": p.item.region,
                         "tier": p.item.tier,
@@ -456,6 +461,7 @@ def run_daily(
                 "role": p.role,
                 "lane": p.item.lane,
                 "source_id": p.item.source_id,
+                "track": p.item.track,
                 "region": p.item.region,
                 "topics": p.item.topics,
                 "why_picked": p.why_picked,
@@ -463,6 +469,9 @@ def run_daily(
             for p in created_picks
         ],
         "region_share_7d": region_share_7d,
+        "track_share_7d": compute_track_share_7d(
+            stats, profile.active_tracks(), today_str, profile.limits.track_window_days
+        ),
         "topic_need": topic_need,
         "thread_deep_skipped_low_score": sel.thread_deep_skipped_low_score,
         "warnings": warnings,

@@ -238,3 +238,12 @@ class ArxivClient:
         xml_text = self._get_xml({"id_list": clean_id})
         cands = parse_arxiv_feed(xml_text, lane=lane)
         return cands[0] if cands else None
+
+    def fetch_by_id(self, arxiv_id: str, *, lane: str = "added") -> Candidate | None:
+        """Fetch a single paper by arXiv ID using id_list (Tracks M2.7)."""
+        clean_id = extract_arxiv_id(arxiv_id) or arxiv_id.strip()
+        if not clean_id:
+            return None
+        xml_text = self._get_xml({"id_list": clean_id, "max_results": 1})
+        cands = parse_arxiv_feed(xml_text, lane=lane)
+        return cands[0] if cands else None

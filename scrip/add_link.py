@@ -28,6 +28,7 @@ from scrip.models import Item
 from scrip.notes import handle_issue_comment_event, list_recent_note_titles
 from scrip.queue_mgmt import enqueue_item
 from scrip.ranker import Pick
+from scrip.sources.arxiv import ArxivClient, ArxivError
 from scrip.sources.feeds import strip_html, truncate_excerpt
 from scrip.sources.http import (
     MAX_HTML_BYTES,
@@ -39,6 +40,28 @@ from scrip.store import read_json, write_json_atomic
 from scrip.topics import assign_topics_from_keywords
 from scrip.urls import canonicalize_url
 from scrip.workflow_api import WorkflowApiError, check_workflow_api
+
+_ARXIV_URL_OR_PREFIX_RE = re.compile(
+    r"(?:https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/|arxiv:)"
+    r"([A-Za-z\-]+/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?(?:[/?#].*)?$",
+    re.IGNORECASE,
+)
+_BARE_ARXIV_ID_RE = re.compile(r"^(\d{4}\.\d{4,5})(?:v\d+)?$")
+
+
+def extract_arxiv_ref(raw: str) -> str | None:
+    """Extract normalized arXiv ID from a bare ID, arxiv: prefix, or arxiv.org URL (M2.7)."""
+    s = (raw or "").strip()
+    if not s:
+        return None
+    m = _BARE_ARXIV_ID_RE.match(s)
+    if m:
+        return m.group(1)
+    m2 = _ARXIV_URL_OR_PREFIX_RE.match(s)
+    if m2:
+        return m2.group(1)
+    return None
+
 
 _FORM_SECTION_RE = re.compile(r"^###\s+(.+?)\s*$", re.MULTILINE)
 
@@ -56,6 +79,8 @@ def parse_add_link_form(body: str) -> dict[str, str]:
     matches = list(_FORM_SECTION_RE.finditer(body or ""))
     label_map = {
         "link (https url)": "url",
+        "link (https url or arxiv id)": "url",
+        "track": "track",
         "action": "mode",
         "region": "region",
         "kind": "kind",
@@ -163,6 +188,7 @@ def handle_add_link_event(
     http_client: PoliteHttpClient | None = None,
     gh_client: GitHubClient | None = None,
     llm_client: GeminiClient | None = None,
+    arxiv_client: ArxivClient | None = None,
     now: datetime | None = None,
 ) -> AddLinkOutcome:
     """Process an `issues` opened event for an `add-link` issue (B11.5, R11)."""
@@ -187,46 +213,101 @@ def handle_add_link_event(
     fields = parse_add_link_form(str(issue.get("body") or ""))
     raw_url = fields.get("url", "").strip()
     mode = fields.get("mode", "read").strip().lower()
-    region = fields.get("region", "india").strip().lower()
+    raw_track = fields.get("track", "").strip().lower()
+    raw_region = fields.get("region", "").strip().lower()
     kind = fields.get("kind", "analysis").strip().lower()
     understood = fields.get("understood", "").strip()
     gaps = fields.get("gaps", "").strip()
 
     if not raw_url or mode not in ("read", "queue"):
-        msg = "Invalid add-link form: URL and mode (`read` or `queue`) are required."
+        msg = "Invalid add-link form: URL (or arXiv ID) and mode (`read` or `queue`) are required."
         if gh_client is not None:
             gh_client.add_comment(issue_number, msg)
         return AddLinkOutcome(action="error", message=msg)
 
-    http = http_client or PoliteHttpClient(
-        profile.owner_github_username,
-        timeout_seconds=profile.limits.fetch_timeout_seconds,
-    )
-    try:
-        res = http.get(raw_url, max_bytes=MAX_HTML_BYTES, check_robots=True)
-    except RobotsDisallowedError:
-        msg = "This site's robots.txt disallows fetching this URL; nothing was saved."
-        if gh_client is not None:
-            gh_client.add_comment(issue_number, msg)
-        return AddLinkOutcome(action="error", message=msg)
-    except FetchError as exc:
-        msg = f"Could not fetch this URL ({str(exc)[:120]}); nothing was saved."
+    catalog = profile.get_catalog()
+    if raw_track and raw_track not in catalog:
+        msg = f"Invalid track `{raw_track}`; expected one of {', '.join(sorted(catalog))}."
         if gh_client is not None:
             gh_client.add_comment(issue_number, msg)
         return AddLinkOutcome(action="error", message=msg)
 
-    html_text = res.content.decode("utf-8", errors="replace")
-    title, excerpt, resolved_url = extract_add_link_metadata(
-        html_text, res.url, max_excerpt_chars=profile.max_excerpt_chars
-    )
-    if not title:
-        msg = "Could not read this page's title; nothing was saved."
-        if gh_client is not None:
-            gh_client.add_comment(issue_number, msg)
-        return AddLinkOutcome(action="error", message=msg)
+    arxiv_ref = extract_arxiv_ref(raw_url)
+    arxiv_cand = None
+    if arxiv_ref is not None:
+        ax = arxiv_client or ArxivClient(owner_github_username=profile.owner_github_username)
+        try:
+            arxiv_cand = ax.fetch_by_id(arxiv_ref, lane="added")
+        except ArxivError as exc:
+            msg = f"Could not resolve arXiv ID `{arxiv_ref}` ({str(exc)[:120]}); nothing was saved."
+            if gh_client is not None:
+                gh_client.add_comment(issue_number, msg)
+            return AddLinkOutcome(action="error", message=msg)
+        if arxiv_cand is None:
+            msg = f"Could not find arXiv paper `{arxiv_ref}`; nothing was saved."
+            if gh_client is not None:
+                gh_client.add_comment(issue_number, msg)
+            return AddLinkOutcome(action="error", message=msg)
+        title = arxiv_cand.title
+        excerpt, _ = truncate_excerpt(arxiv_cand.abstract, profile.max_excerpt_chars)
+        display_url = arxiv_cand.url
+        item_id = arxiv_cand.paper_id
+        host = "arxiv.org"
+        kind = "research"
+        if not raw_track:
+            # Infer track from arXiv categories when user did not pick a track
+            inferred = None
+            for tid, spec in catalog.items():
+                if any(
+                    any(c.startswith(pref) for pref in spec.allowed_arxiv_prefixes)
+                    for c in (arxiv_cand.categories or [])
+                ):
+                    inferred = tid
+                    break
+            track = inferred or profile.primary_track()
+        else:
+            track = raw_track
+    else:
+        track = raw_track or profile.primary_track()
+        http = http_client or PoliteHttpClient(
+            profile.owner_github_username,
+            timeout_seconds=profile.limits.fetch_timeout_seconds,
+        )
+        try:
+            res = http.get(raw_url, max_bytes=MAX_HTML_BYTES, check_robots=True)
+        except RobotsDisallowedError:
+            msg = "This site's robots.txt disallows fetching this URL; nothing was saved."
+            if gh_client is not None:
+                gh_client.add_comment(issue_number, msg)
+            return AddLinkOutcome(action="error", message=msg)
+        except FetchError as exc:
+            msg = f"Could not fetch this URL ({str(exc)[:120]}); nothing was saved."
+            if gh_client is not None:
+                gh_client.add_comment(issue_number, msg)
+            return AddLinkOutcome(action="error", message=msg)
 
-    display_url, item_id = canonicalize_url(resolved_url)
-    host = (urlsplit(display_url).hostname or "").lower().removeprefix("www.")
+        html_text = res.content.decode("utf-8", errors="replace")
+        title, excerpt, resolved_url = extract_add_link_metadata(
+            html_text, res.url, max_excerpt_chars=profile.max_excerpt_chars
+        )
+        if not title:
+            msg = "Could not read this page's title; nothing was saved."
+            if gh_client is not None:
+                gh_client.add_comment(issue_number, msg)
+            return AddLinkOutcome(action="error", message=msg)
+
+        display_url, item_id = canonicalize_url(resolved_url)
+        host = (urlsplit(display_url).hostname or "").lower().removeprefix("www.")
+
+    track_spec = catalog[track]
+    if track_spec.region_enabled:
+        region: str | None = (
+            raw_region
+            if raw_region in ("india", "global")
+            else ("global" if arxiv_ref is not None else "india")
+        )
+    else:
+        region = None
     tz = ZoneInfo(profile.timezone)
     ref_now = (now or datetime.now(tz)).astimezone(tz)
     today_date = ref_now.date()
@@ -264,6 +345,7 @@ def handle_add_link_event(
             "url": display_url,
             "source_id": "user-added",
             "kind": kind,
+            "track": track,
             "region": region,
             "tier": "trusted",
             "access": "unknown",
@@ -298,7 +380,8 @@ def handle_add_link_event(
         access="unknown",
         topics=topics,
         lane="added",
-        source_name=host or "user-added",
+        source_name=("arXiv" if arxiv_ref is not None else (host or "user-added")),
+        track=track,
     )
     pick = Pick(
         item=item,

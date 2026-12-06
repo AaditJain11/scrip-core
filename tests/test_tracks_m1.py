@@ -78,9 +78,9 @@ class TestTrackCatalogAndM1(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             cdir = Path(td)
             raw = yaml.safe_load(
-                (Path(__file__).resolve().parent.parent / "scrip" / "tracks" / "ai-ml.yaml").read_text(
-                    encoding="utf-8"
-                )
+                (
+                    Path(__file__).resolve().parent.parent / "scrip" / "tracks" / "ai-ml.yaml"
+                ).read_text(encoding="utf-8")
             )
             raw["arxiv_categories"] = ["q-fin.ST"]
             (cdir / "ai-ml.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
@@ -129,7 +129,7 @@ class TestTrackCatalogAndM1(unittest.TestCase):
             prof = load_profile(p_path)
             self.assertEqual(prof.schema_version, 2)
             self.assertEqual(prof.active_tracks(), ["ai-ml", "finance"])
-            self.assertEqual(prof.limits.track_bonus, 0.30)
+            self.assertEqual(prof.limits.track_bonus, 0.50)
             self.assertEqual(prof.limits.min_per_track_in_prefilter, 8)
             self.assertIn("cs.LG", prof.tracks["ai-ml"].arxiv_categories)
             self.assertIn("q-fin.ST", prof.tracks["finance"].arxiv_categories)
@@ -242,7 +242,9 @@ class TestTrackCatalogAndM1(unittest.TestCase):
 
             # Loads cleanly under schema 2 strict validator
             prof = load_profile(repo / "profile.yaml")
-            srcs = load_sources(repo / "sources.yaml", allowed_topics=prof.topics, require_track=True)
+            srcs = load_sources(
+                repo / "sources.yaml", allowed_topics=prof.topics, require_track=True
+            )
             self.assertEqual(len(srcs), 11)
 
         # Abort-before-write when stats.json is corrupt
@@ -324,7 +326,10 @@ class TestTrackCatalogAndM1(unittest.TestCase):
                     "prompt_pack_stances": [
                         {"label": "Explain my gap", "body": "Explain the engineering mechanism."},
                         {"label": "Challenge my understanding", "body": "Quiz me on scale limits."},
-                        {"label": "Connect to my past notes", "body": "Connect to earlier energy notes."},
+                        {
+                            "label": "Connect to my past notes",
+                            "body": "Connect to earlier energy notes.",
+                        },
                     ],
                 },
             }

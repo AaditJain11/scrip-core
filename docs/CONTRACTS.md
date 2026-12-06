@@ -100,3 +100,11 @@ pytest -v tests/test_contracts_drift.py
 ```
 
 `tests/test_contracts_drift.py` regenerates all 14 samples in memory and fails CI if any committed file in `contracts/` differs by even a single byte.
+
+## Tracks v2 Contract Samples (added in v1.2.0)
+
+- `contracts/setup_issue_dual_track.json` — Dual-track `<!-- scrip:setup {"v":2,...} -->` issue payload (`ai-ml` 70% + `finance` 30%).
+- `contracts/onboard_v2_success_outcome.json` — Successful `apply_setup_payload` return for a v2 dual-track payload.
+- `contracts/onboard_v2_failure_outcome.json` — Multi-error rejection outcome for an invalid v2 payload (writes nothing).
+- `contracts/pick_issue_ai_ml.json` — AI and Machine Learning pick issue (`track:ai-ml`, no `region:*` label, no `**Region:**`, ML prompt pack).
+- `contracts/split_reply_comment.md` — Confirmation comment posted for `/split ai-ml 60`.

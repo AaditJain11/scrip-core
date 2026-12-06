@@ -10,8 +10,8 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import urlsplit
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -19,7 +19,7 @@ import yaml
 from scrip.config import load_profile, load_sources
 from scrip.issues import GitHubClient
 from scrip.migrations import CURRENT_SCHEMA_VERSION, MigrationError, run_migrations
-from scrip.presets import PRESET_NAMES, load_preset
+from scrip.presets import load_preset
 from scrip.sources.feeds import fetch_source_feed
 from scrip.sources.http import FetchError, PoliteHttpClient
 from scrip.sources_mgmt import (
@@ -151,20 +151,36 @@ def _validate_extra_source(
     timeout: int,
     http_client: PoliteHttpClient | None,
     resolver_fn: ResolverFn | None,
+    active_tracks: set[str],
+    catalog: dict[str, Any],
+    default_track: str | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     prefix = f"extra_sources[{idx}]"
     if not isinstance(raw_src, dict):
-        return (None, f"{prefix}: must be an object with url, region, and tier.")
+        return (None, f"{prefix}: must be an object with url, track, tier, and optional region.")
 
     url = raw_src.get("url")
+    track = raw_src.get("track", default_track)
     region = raw_src.get("region")
     tier = raw_src.get("tier")
 
     if not isinstance(url, str) or not url.strip():
         return (None, f"{prefix}.url: must be a non-empty HTTPS URL.")
     url = url.strip()
-    if region not in VALID_REGIONS:
-        return (None, f"{prefix}.region: must be one of {sorted(VALID_REGIONS)}.")
+
+    if not isinstance(track, str) or track not in catalog:
+        return (None, f"{prefix}.track: unknown track {track!r}.")
+    if track not in active_tracks:
+        return (None, f"{prefix}.track: track '{track}' is not active in track_mix.")
+
+    spec = catalog[track]
+    if spec.region_enabled:
+        if region not in VALID_REGIONS:
+            return (None, f"{prefix}.region: must be one of {sorted(VALID_REGIONS)}.")
+    else:
+        if region is not None:
+            return (None, f"{prefix}.region: must be null for track '{track}'.")
+
     if tier not in VALID_TIERS:
         return (None, f"{prefix}.tier: must be one of {sorted(VALID_TIERS)}.")
 
@@ -202,6 +218,7 @@ def _validate_extra_source(
         topic_hints=[],
         archive=ArchiveConfig(enabled=False, type="none", url=None),
         enabled=True,
+        track=track,
     )
     try:
         _check_hop(url)
@@ -221,6 +238,7 @@ def _validate_extra_source(
         "name": name,
         "homepage": homepage,
         "feed_url": url,
+        "track": track,
         "region": region,
         "tier": tier,
         "default_kind": "analysis",
@@ -233,18 +251,26 @@ def _validate_extra_source(
     return (entry, None)
 
 
+def _is_multiple_of_tenth(val: float) -> bool:
+    return abs(val * 10.0 - round(val * 10.0)) < 1e-6
+
+
 def apply_setup_payload(
     payload: dict[str, Any],
     *,
     repo_root: str | Path = ".",
     http_client: PoliteHttpClient | None = None,
     resolver_fn: ResolverFn | None = None,
+    catalog_dir: str | Path | None = None,
 ) -> tuple[bool, list[str], dict[str, Any]]:
-    """Validate and apply a Section 7.1 setup payload atomically.
+    """Validate and apply a setup payload (v2 or v1 mapped to finance-only v2) atomically.
 
     Writes NOTHING unless the repo is fresh (S31) and EVERY field is valid.
+    Always writes schema_version: 2 profile.yaml and track-tagged sources.yaml.
     Returns ``(ok, problems, summary_info)``.
     """
+    from scrip.tracks import load_track_catalog
+
     base = Path(repo_root)
     if not is_fresh_scrip_repo(base):
         return (False, [NON_FRESH_ERROR], {})
@@ -255,70 +281,140 @@ def apply_setup_payload(
     if not isinstance(base_profile_raw, dict):
         return (False, ["Existing profile.yaml is not a YAML mapping."], {})
 
-    if "tracks" in base_profile_raw:
-        from scrip.tracks import load_track as _lt
-        _fspec = _lt("finance")
-        _ft = (base_profile_raw.get("tracks") or {}).get("finance") or {}
-        _ov = (_ft.get("overrides") or {}).get("topic_keywords") or {}
-        all_keywords = {**_fspec.topics, **_ov}
-    else:
-        all_keywords = base_profile_raw.get("topic_keywords") or {}
-    valid_topic_ids = set(all_keywords.keys())
-
+    catalog = load_track_catalog(catalog_dir=catalog_dir)
     problems: list[str] = []
 
-    # v
-    v = payload.get("v")
-    if isinstance(v, bool) or v != 1:
-        problems.append("v: must be integer 1.")
-
-    # preset
-    preset_name = payload.get("preset")
-    preset_data: dict[str, Any] | None = None
-    if not isinstance(preset_name, str) or preset_name not in PRESET_NAMES:
-        problems.append(f"preset: must be one of {list(PRESET_NAMES)}.")
+    raw_v = payload.get("v")
+    if isinstance(raw_v, bool) or raw_v not in (1, 2):
+        problems.append("v: must be integer 1 or 2.")
+        v_mode = 2 if ("track_mix" in payload or "tracks" in payload) else 1
     else:
-        preset_data = load_preset(preset_name)
+        v_mode = int(raw_v)
 
-    # topics (at least 3, subset of 13)
-    topics = payload.get("topics")
-    cleaned_topics: list[str] = []
-    if not isinstance(topics, list) or not all(isinstance(t, str) for t in topics):
-        problems.append("topics: must be a list of topic ID strings.")
+    if v_mode == 1:
+        track_mix_raw: Any = {"finance": 1.0}
+        tracks_raw: Any = {
+            "finance": {
+                "preset": payload.get("preset"),
+                "topics": payload.get("topics"),
+                "interests": payload.get("interests", ""),
+                "region_mix": payload.get("region_mix"),
+            }
+        }
+        default_extra_track: str | None = "finance"
     else:
-        seen_t: set[str] = set()
-        unknown_t: list[str] = []
-        for t in topics:
-            if t not in valid_topic_ids:
-                unknown_t.append(t)
-            elif t not in seen_t:
-                cleaned_topics.append(t)
-                seen_t.add(t)
-        if unknown_t:
-            problems.append(f"topics: unknown topic id(s): {', '.join(unknown_t)}.")
-        if len(cleaned_topics) < MIN_TOPICS:
-            problems.append(f"topics: select at least {MIN_TOPICS} valid topics.")
+        track_mix_raw = payload.get("track_mix")
+        tracks_raw = payload.get("tracks")
+        default_extra_track = None
 
-    # region_mix
-    rm_key = payload.get("region_mix")
-    if not isinstance(rm_key, str) or rm_key not in REGION_MIX_MAP:
-        problems.append(f"region_mix: must be one of {list(REGION_MIX_MAP.keys())}.")
+    validated_track_mix: dict[str, float] = {}
+    if not isinstance(track_mix_raw, dict) or not track_mix_raw:
+        problems.append("track_mix: must be a non-empty object mapping track IDs to weights.")
+    else:
+        for tid, w in track_mix_raw.items():
+            if not isinstance(tid, str) or tid not in catalog:
+                problems.append(f"track_mix: unknown track '{tid}'.")
+                continue
+            if isinstance(w, bool) or not isinstance(w, (int, float)):
+                problems.append(f"track_mix.{tid}: weight must be a number.")
+                continue
+            wf = float(w)
+            if wf < 0.1 - 1e-9 or wf > 1.0 + 1e-9 or not _is_multiple_of_tenth(wf):
+                problems.append(
+                    f"track_mix.{tid}: weight must be a multiple of 0.1 and at least 0.1 (got {w})."
+                )
+                continue
+            validated_track_mix[tid] = round(wf, 2)
+        if validated_track_mix and abs(sum(validated_track_mix.values()) - 1.0) > 0.001:
+            problems.append(
+                f"track_mix: weights must sum to 1.0 within 0.001 "
+                f"(got {sum(validated_track_mix.values()):.4f})."
+            )
 
-    # interests (<= 200 chars)
-    interests = payload.get("interests", "")
-    if not isinstance(interests, str):
-        problems.append("interests: must be a string.")
-    elif len(interests) > MAX_INTERESTS_CHARS:
-        problems.append(
-            f"interests: must be at most {MAX_INTERESTS_CHARS} characters (got {len(interests)})."
-        )
+    validated_tracks: dict[str, dict[str, Any]] = {}
+    loaded_presets: dict[str, dict[str, Any]] = {}
+    if not isinstance(tracks_raw, dict) or not tracks_raw:
+        problems.append("tracks: must be a non-empty object.")
+    else:
+        if validated_track_mix and set(tracks_raw.keys()) != set(validated_track_mix.keys()):
+            problems.append(
+                "tracks: keys must equal track_mix keys "
+                f"(expected {sorted(validated_track_mix.keys())}, got {sorted(tracks_raw.keys())})."
+            )
+        for tid, tr_val in tracks_raw.items():
+            pfx = "" if v_mode == 1 else f"tracks.{tid}."
+            if tid not in catalog:
+                problems.append(f"tracks: unknown track '{tid}'.")
+                continue
+            if not isinstance(tr_val, dict):
+                problems.append(f"tracks.{tid}: must be an object.")
+                continue
+            spec = catalog[tid]
 
-    # level
+            pname = tr_val.get("preset")
+            if not isinstance(pname, str) or pname not in spec.presets:
+                problems.append(f"{pfx}preset: must be one of {list(spec.presets)}.")
+            else:
+                loaded_presets[tid] = load_preset(pname, track=tid)
+
+            t_list = tr_val.get("topics")
+            cleaned_t: list[str] = []
+            if not isinstance(t_list, list) or not all(isinstance(t, str) for t in t_list):
+                problems.append(f"{pfx}topics: must be a list of topic ID strings.")
+            else:
+                seen_t: set[str] = set()
+                unknown_t: list[str] = []
+                for t in t_list:
+                    if t not in spec.topics:
+                        unknown_t.append(t)
+                    elif t not in seen_t:
+                        cleaned_t.append(t)
+                        seen_t.add(t)
+                if unknown_t:
+                    problems.append(f"{pfx}topics: unknown topic id(s): {', '.join(unknown_t)}.")
+                if len(cleaned_t) < MIN_TOPICS:
+                    problems.append(f"{pfx}topics: select at least {MIN_TOPICS} valid topics.")
+
+            t_int = tr_val.get("interests", "")
+            if not isinstance(t_int, str):
+                problems.append(f"{pfx}interests: must be a string.")
+            elif len(t_int) > MAX_INTERESTS_CHARS:
+                problems.append(
+                    f"{pfx}interests: must be at most {MAX_INTERESTS_CHARS} characters "
+                    f"(got {len(t_int)})."
+                )
+
+            t_rm = tr_val.get("region_mix")
+            rm_weights: dict[str, float] | None = None
+            if spec.region_enabled:
+                if not isinstance(t_rm, str) or t_rm not in REGION_MIX_MAP:
+                    problems.append(
+                        f"{pfx}region_mix: must be one of {list(REGION_MIX_MAP.keys())}."
+                    )
+                else:
+                    rm_weights = copy.deepcopy(REGION_MIX_MAP[t_rm])
+            else:
+                if t_rm is not None:
+                    problems.append(
+                        f"{pfx}region_mix: not allowed for track '{tid}' (region_enabled=false)."
+                    )
+
+            validated_tracks[tid] = {
+                "preset": pname,
+                "topics": cleaned_t,
+                "interests": (
+                    t_int.strip()
+                    if isinstance(t_int, str) and t_int.strip()
+                    else spec.display_name
+                ),
+                "region_mix": rm_weights,
+                "region_mix_key": t_rm if isinstance(t_rm, str) else None,
+            }
+
     level = payload.get("level")
     if not isinstance(level, str) or level not in VALID_LEVELS:
         problems.append(f"level: must be one of {list(VALID_LEVELS)}.")
 
-    # timezone
     tz_name = payload.get("timezone")
     if not isinstance(tz_name, str) or not tz_name.strip():
         problems.append("timezone: must be a valid IANA timezone string.")
@@ -328,9 +424,20 @@ def apply_setup_payload(
         except Exception:
             problems.append(f"timezone: invalid IANA timezone '{tz_name}'.")
 
-    # extra_sources (<= 5)
     raw_extras = payload.get("extra_sources", [])
     validated_extras: list[dict[str, Any]] = []
+    preset_sources: list[dict[str, Any]] = []
+    for tid in validated_track_mix:
+        pdata = loaded_presets.get(tid)
+        if pdata:
+            chosen_set = set(validated_tracks.get(tid, {}).get("topics") or [])
+            for src in copy.deepcopy(pdata.get("sources") or []):
+                src["track"] = tid
+                src["topic_hints"] = [
+                    th for th in (src.get("topic_hints") or []) if th in chosen_set
+                ]
+                preset_sources.append(src)
+
     if not isinstance(raw_extras, list):
         problems.append("extra_sources: must be a list.")
     elif len(raw_extras) > MAX_EXTRA_SOURCES:
@@ -339,11 +446,11 @@ def apply_setup_payload(
             f"(got {len(raw_extras)})."
         )
     else:
-        preset_sources = copy.deepcopy(preset_data["sources"]) if preset_data else []
         existing_ids = {str(s["id"]) for s in preset_sources}
         existing_urls = {str(s.get("feed_url") or "") for s in preset_sources if s.get("feed_url")}
         owner_hint = os.environ.get("GITHUB_REPOSITORY_OWNER", "scrip-user") or "scrip-user"
         timeout = int((base_profile_raw.get("limits") or {}).get("fetch_timeout_seconds", 15))
+        active_set = set(validated_track_mix.keys())
         for idx, raw_src in enumerate(raw_extras):
             entry, err = _validate_extra_source(
                 idx,
@@ -354,6 +461,9 @@ def apply_setup_payload(
                 timeout=timeout,
                 http_client=http_client,
                 resolver_fn=resolver_fn,
+                active_tracks=active_set,
+                catalog=catalog,
+                default_track=default_extra_track,
             )
             if err:
                 problems.append(err)
@@ -368,34 +478,42 @@ def apply_setup_payload(
     if problems:
         return (False, problems, {})
 
-    # Build new profile.yaml and sources.yaml in memory, validate, then write atomically
-    new_profile = copy.deepcopy(base_profile_raw)
-    if "tracks" in new_profile:
-        from scrip.tracks import load_track as _lt
-        _fspec = _lt("finance")
-        _ft = (new_profile.pop("tracks", {}) or {}).get("finance") or {}
-        new_profile.pop("track_mix", None)
-        _ov = _ft.get("overrides") or {}
-        new_profile.setdefault("allow_paywalled", False)
-        new_profile.setdefault("max_excerpt_chars", 600)
-        new_profile.setdefault("blocked_domains", [])
-        new_profile["blocked_keywords"] = _ov.get("blocked_keywords", list(_fspec.blocked_keywords))
-        new_profile["arxiv_categories"] = _ov.get("arxiv_categories", list(_fspec.arxiv_categories))
-    new_profile["schema_version"] = 1
-    new_profile["timezone"] = tz_name.strip()  # type: ignore[union-attr]
-    new_profile["interests"] = interests.strip() if interests.strip() else "Markets and finance"
-    new_profile["level"] = level
-    new_profile["region_mix"] = copy.deepcopy(REGION_MIX_MAP[rm_key])  # type: ignore[index]
-    new_profile["topics"] = cleaned_topics
-    new_profile["topic_keywords"] = {t: all_keywords[t] for t in cleaned_topics}
+    tracks_yaml: dict[str, dict[str, Any]] = {}
+    all_chosen_topics: list[str] = []
+    for tid in validated_track_mix:
+        vt = validated_tracks[tid]
+        entry_t: dict[str, Any] = {
+            "topics": vt["topics"],
+            "interests": vt["interests"],
+            "preset": vt["preset"],
+        }
+        if vt["region_mix"] is not None:
+            entry_t["region_mix"] = vt["region_mix"]
+        tracks_yaml[tid] = entry_t
+        for t in vt["topics"]:
+            if t not in all_chosen_topics:
+                all_chosen_topics.append(t)
 
-    chosen_set = set(cleaned_topics)
-    preset_srcs = copy.deepcopy(preset_data["sources"])  # type: ignore[index]
-    for src in preset_srcs:
-        src["topic_hints"] = [th for th in (src.get("topic_hints") or []) if th in chosen_set]
-    final_sources = preset_srcs + validated_extras
+    new_profile: dict[str, Any] = {
+        "schema_version": CURRENT_SCHEMA_VERSION,
+        "owner_github_username": base_profile_raw.get("owner_github_username", "AUTO"),
+        "timezone": tz_name.strip(),  # type: ignore[union-attr]
+        "level": level,
+        "track_mix": validated_track_mix,
+        "tracks": tracks_yaml,
+        "daily": copy.deepcopy(base_profile_raw["daily"]),
+        "lanes": copy.deepcopy(base_profile_raw["lanes"]),
+        "llm": copy.deepcopy(base_profile_raw["llm"]),
+        "allow_paywalled": bool(base_profile_raw.get("allow_paywalled", False)),
+        "max_excerpt_chars": int(base_profile_raw.get("max_excerpt_chars", 600)),
+        "blocked_domains": copy.deepcopy(base_profile_raw.get("blocked_domains", [])),
+        "blocked_keywords": [],
+    }
+    if "limits" in base_profile_raw:
+        new_profile["limits"] = copy.deepcopy(base_profile_raw["limits"])
 
-    # Validate candidate files in a temporary directory before touching the repo
+    final_sources = preset_sources + validated_extras
+
     with tempfile.TemporaryDirectory() as td:
         tmp_prof = Path(td) / "profile.yaml"
         tmp_src = Path(td) / "sources.yaml"
@@ -409,28 +527,35 @@ def apply_setup_payload(
             ),
             encoding="utf-8",
         )
-        # Temporarily ensure AUTO resolves if env var is absent during local validation
         try:
-            loaded_prof = load_profile(tmp_prof)
+            loaded_prof = load_profile(tmp_prof, catalog_dir=catalog_dir)
         except Exception:
             if new_profile.get("owner_github_username") == "AUTO":
                 check_copy = copy.deepcopy(new_profile)
                 check_copy["owner_github_username"] = "validation-owner"
                 _write_yaml_atomic(tmp_prof, check_copy)
-                loaded_prof = load_profile(tmp_prof)
+                loaded_prof = load_profile(tmp_prof, catalog_dir=catalog_dir)
             else:
                 raise
-        load_sources(tmp_src, allowed_topics=loaded_prof.topics)
+        load_sources(
+            tmp_src,
+            allowed_topics=loaded_prof.topics,
+            catalog_dir=catalog_dir,
+            require_track=True,
+        )
 
     _write_yaml_atomic(profile_path, new_profile)
-    save_sources_yaml_validated(sources_path, final_sources, allowed_topics=cleaned_topics)
+    save_sources_yaml_validated(sources_path, final_sources, allowed_topics=all_chosen_topics)
 
+    first_tid = next(iter(validated_track_mix))
     summary = {
-        "preset": preset_name,
-        "topics_count": len(cleaned_topics),
+        "track_mix": validated_track_mix,
+        "tracks": list(validated_track_mix.keys()),
+        "preset": validated_tracks[first_tid]["preset"],
+        "topics_count": len(all_chosen_topics),
         "sources_count": len(final_sources),
         "extra_sources_added": [s["id"] for s in validated_extras],
-        "region_mix": rm_key,
+        "region_mix": validated_tracks.get("finance", {}).get("region_mix_key"),
         "timezone": new_profile["timezone"],
     }
     return (True, [], summary)

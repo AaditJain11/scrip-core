@@ -89,7 +89,7 @@ class TestOnboard(unittest.TestCase):
     def test_invalid_fields_alone_and_all_together_write_nothing(self) -> None:
         base_payload = self._valid_payload()
         cases = [
-            ("v", 2, "v:"),
+            ("v", 3, "v:"),
             ("preset", "mars", "preset:"),
             ("topics", ["macro-economy", "equity-markets"], "at least 3"),
             ("topics", ["macro-economy", "equity-markets", "bogus-topic"], "unknown topic"),

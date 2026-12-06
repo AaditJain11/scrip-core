@@ -65,7 +65,10 @@ def _build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="boring-money",
                 source_name="Boring Money",
                 published="2026-12-05",
-                excerpt="Why higher expiry margins change retail participation and market-maker spreads.",
+                excerpt=(
+                    "Why higher expiry margins change retail participation "
+                    "and market-maker spreads."
+                ),
                 kind="explainer",
                 region="india",
                 tier="core",
@@ -82,7 +85,10 @@ def _build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="money-stuff",
                 source_name="Money Stuff",
                 published="2026-12-05",
-                excerpt="How front-end Treasury supply interacts with money market funds and RRP balances.",
+                excerpt=(
+                    "How front-end Treasury supply interacts with money "
+                    "market funds and RRP balances."
+                ),
                 kind="analysis",
                 region="global",
                 tier="core",
@@ -138,7 +144,10 @@ def _build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="capitalmind",
                 source_name="Capitalmind",
                 published="2025-06-15",
-                excerpt="Tracing NPA recognition, provisioning rules, and bank balance sheet repair.",
+                excerpt=(
+                    "Tracing NPA recognition, provisioning rules, "
+                    "and bank balance sheet repair."
+                ),
                 kind="story",
                 region="india",
                 tier="core",
@@ -157,7 +166,10 @@ def _build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="arxiv",
                 source_name="arXiv",
                 published="2026-12-04",
-                excerpt="An empirical study of microstructure noise and liquidity shocks in limit order books.",
+                excerpt=(
+                    "An empirical study of microstructure noise and "
+                    "liquidity shocks in limit order books."
+                ),
                 kind="research",
                 region="global",
                 tier="trusted",
@@ -172,7 +184,9 @@ def _build_fixed_lanes() -> dict[str, list[Item]]:
 
 
 class TestGoldenFinanceOnly(unittest.TestCase):
-    def _run_finance_pipeline(self, profile_path: Path, sources_path: Path, require_track: bool) -> dict:
+    def _run_finance_pipeline(
+        self, profile_path: Path, sources_path: Path, require_track: bool
+    ) -> dict:
         profile = load_profile(profile_path)
         sources = load_sources(
             sources_path, allowed_topics=profile.topics, require_track=require_track
@@ -204,7 +218,10 @@ class TestGoldenFinanceOnly(unittest.TestCase):
             {
                 "id": "t_1",
                 "concept": "G-Sec bond convexity",
-                "text": "How convexity changes price sensitivity for long-dated Indian government bonds",
+                "text": (
+                    "How convexity changes price sensitivity for "
+                    "long-dated Indian government bonds"
+                ),
                 "type": "prerequisite",
                 "status": "open",
                 "created": "2026-12-01",
@@ -337,7 +354,10 @@ class TestGoldenFinanceOnly(unittest.TestCase):
             CapturingLLM(
                 "comment_splitter",
                 lambda: {
-                    "understood": "RBI uses VRR and VRRR to keep overnight rates inside the LAF corridor.",
+                    "understood": (
+                        "RBI uses VRR and VRRR to keep overnight rates "
+                        "inside the LAF corridor."
+                    ),
                     "gaps": ["How does the SDF interact with VRRR?"],
                 },
             ),

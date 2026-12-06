@@ -43,7 +43,7 @@ def build_chat_prompt_pack(
     recent_note_titles: list[str] | None = None,
     profile: ProfileConfig | None = None,
 ) -> str:
-    """Build the collapsed <details> static chat prompt pack using the track catalog (B11.4, 4.5)."""
+    """Build the collapsed <details> chat prompt pack from track catalog (B11.4, 4.5)."""
     it = pick.item
     sname = it.source_name or it.source_id
     threads = open_threads or []

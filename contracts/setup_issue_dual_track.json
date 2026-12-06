@@ -1,0 +1,8 @@
+{
+  "title": "Scrip setup",
+  "labels": [
+    "scrip",
+    "scrip-setup"
+  ],
+  "body": "Setup submitted from Scrip Web.\n\n<!-- scrip:setup {\"v\":2,\"track_mix\":{\"ai-ml\":0.7,\"finance\":0.3},\"tracks\":{\"ai-ml\":{\"preset\":\"default\",\"topics\":[\"llm-foundations\",\"agents-tool-use\",\"ml-systems-efficiency\"],\"interests\":\"LLMs, agents and efficient inference\"},\"finance\":{\"preset\":\"india\",\"topics\":[\"macro-economy\",\"central-banking-rates\",\"equity-markets\"],\"interests\":\"Indian and global markets\",\"region_mix\":\"india_heavy\"}},\"level\":\"curious generalist\",\"timezone\":\"Asia/Kolkata\",\"extra_sources\":[]} -->\n"
+}

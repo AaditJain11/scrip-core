@@ -1,0 +1,21 @@
+name: Verify AI/ML Candidate Sources
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install scrip-core
+        run: python -m pip install --no-cache-dir .
+      - name: Run F1-style AI/ML candidate source verification
+        run: python -m scrip.verify_sources --candidates scrip/presets/ai-ml/candidates.yaml

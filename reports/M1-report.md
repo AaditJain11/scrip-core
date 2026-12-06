@@ -61,7 +61,7 @@
     - `tests.test_tracks_m1.TestTrackCatalogAndM1.test_synthetic_third_track_zero_code_change`
 - **Template test suite:** `8/8` tests PASSED.
 - **Privacy scan:** `python3 scripts/privacy_scan.py` PASSED (note: `SCRIP_PRIVACY_DENYLIST` / `D:\scrip-denylist.txt` is on the owner's Windows host and must be re-run locally with `SCRIP_PRIVACY_DENYLIST` set).
-- **Zero "Sift" check:** Verified 0 occurrences of `sift` (case-insensitive) across `scrip-core` and `scrip-template`.
+- **Product-name compliance check (T1):** Verified 0 occurrences of the rejected alternate name (case-insensitive) across `scrip-core` and `scrip-template`.
 
 ---
 
@@ -77,7 +77,7 @@
 | 6 | Synthetic third track works with no code change | **PASS** | `test_synthetic_third_track_zero_code_change` (`climate-tech`) |
 | 7 | Invalid payload writes nothing; v1 payload works | **DEFERRED TO M2** | Payload v2 implemented in M2 (`v1.2.0`) |
 | 8 | `/split` changes `track_mix`; invalid changes nothing | **DEFERRED TO M2** | Implemented in M2 (`v1.2.0`) |
-| 9 | Nothing named Sift exists anywhere | **PASS** | Case-insensitive grep across both repos = 0 matches |
+| 9 | Name stays Scrip everywhere (T1) | **PASS** | Case-insensitive grep across both repos = 0 matches |
 | 10 | AI/ML sources enabled only if verified live | **PASS** | `scrip/presets/ai-ml/default.yaml` and `research-only.yaml` have `sources: []` |
 | 11 | Wizard offers AI/ML, Finance, Both at 375px | **OUT OF SCOPE (M3)** | Website M3 not part of this batch |
 | 12 | Privacy scan passes on every repo | **PASS (offline)** | `scripts/privacy_scan.py` passed; re-run with `SCRIP_PRIVACY_DENYLIST` on Windows host |

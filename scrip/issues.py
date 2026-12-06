@@ -76,7 +76,7 @@ def build_issue_title(pick: Pick) -> str:
 
 
 def build_issue_labels(pick: Pick) -> list[str]:
-    """B11.1 / Tracks 5: scrip, pick, role, track:<id>, kind:<kind>, [region:<r>], lane:<lane>, [topic:<p>]."""
+    """B11.1 / Tracks 5: scrip, pick, role, track:<id>, kind, [region], lane, [topic]."""
     it = pick.item
     labels = [
         "scrip",
@@ -206,7 +206,8 @@ def render_pick_issue_body(
         track_display = it.track
     region_seg = f" · **Region:** {it.region}" if it.region else ""
     lines = [
-        f"**Track:** {track_display} · **Source:** {sname} · **Published:** {it.published or 'unknown'} "
+        f"**Track:** {track_display} · **Source:** {sname} "
+        f"· **Published:** {it.published or 'unknown'} "
         f"· **Kind:** {it.kind}{region_seg} · **Tier:** {it.tier}",
         f"**Access:** {it.access} · **Reading time:** {reading_str} · **Topics:** {topics_str}",
         "",

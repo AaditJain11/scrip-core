@@ -64,7 +64,10 @@ def build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="boring-money",
                 source_name="Boring Money",
                 published="2026-12-05",
-                excerpt="Why higher expiry margins change retail participation and market-maker spreads.",
+                excerpt=(
+                    "Why higher expiry margins change retail participation "
+                    "and market-maker spreads."
+                ),
                 kind="explainer",
                 region="india",
                 tier="core",
@@ -80,7 +83,10 @@ def build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="money-stuff",
                 source_name="Money Stuff",
                 published="2026-12-05",
-                excerpt="How front-end Treasury supply interacts with money market funds and RRP balances.",
+                excerpt=(
+                    "How front-end Treasury supply interacts with money "
+                    "market funds and RRP balances."
+                ),
                 kind="analysis",
                 region="global",
                 tier="core",
@@ -133,7 +139,10 @@ def build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="capitalmind",
                 source_name="Capitalmind",
                 published="2025-06-15",
-                excerpt="Tracing NPA recognition, provisioning rules, and bank balance sheet repair.",
+                excerpt=(
+                    "Tracing NPA recognition, provisioning rules, "
+                    "and bank balance sheet repair."
+                ),
                 kind="story",
                 region="india",
                 tier="core",
@@ -151,7 +160,10 @@ def build_fixed_lanes() -> dict[str, list[Item]]:
                 source_id="arxiv",
                 source_name="arXiv",
                 published="2026-12-04",
-                excerpt="An empirical study of microstructure noise and liquidity shocks in limit order books.",
+                excerpt=(
+                    "An empirical study of microstructure noise and "
+                    "liquidity shocks in limit order books."
+                ),
                 kind="research",
                 region="global",
                 tier="trusted",
@@ -194,7 +206,10 @@ def main() -> None:
         {
             "id": "t_1",
             "concept": "G-Sec bond convexity",
-            "text": "How convexity changes price sensitivity for long-dated Indian government bonds",
+            "text": (
+                "How convexity changes price sensitivity for "
+                "long-dated Indian government bonds"
+            ),
             "type": "prerequisite",
             "status": "open",
             "created": "2026-12-01",
@@ -206,7 +221,9 @@ def main() -> None:
         "Indian bank NIM compression explained",
     ]
 
-    topic_need = compute_topic_need(stats, profile.topics, steering, today_str, profile.limits.topic_window_days)
+    topic_need = compute_topic_need(
+        stats, profile.topics, steering, today_str, profile.limits.topic_window_days
+    )
     region_share = compute_region_share_7d(stats, today_str, profile.limits.region_window_days)
 
     shortlist, pre_scores = prefilter_candidates(
@@ -314,7 +331,10 @@ def main() -> None:
     )
     check_thread_resolutions(
         open_threads,
-        understood_text="I now understand how convexity makes long-dated G-Sec prices rise more when yields fall.",
+        understood_text=(
+            "I now understand how convexity makes long-dated G-Sec "
+            "prices rise more when yields fall."
+        ),
         note_path="notes/2026-12-06-bond-convexity-primer-fin-05.md",
         understood_empty=False,
         llm_client=resolve_llm,
@@ -328,7 +348,8 @@ def main() -> None:
         },
     )
     split_unstructured_with_llm(
-        "RBI uses VRR and VRRR to keep overnight rates inside the LAF corridor. Not sure how SDF interacts with VRRR.",
+        "RBI uses VRR and VRRR to keep overnight rates inside the LAF corridor. "
+        "Not sure how SDF interacts with VRRR.",
         split_llm,
     )
 

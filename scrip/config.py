@@ -57,7 +57,7 @@ class LimitsConfig:
     mute_days: int = 30
     min_global_in_prefilter: int = 8
     track_window_days: int = 7
-    track_bonus: float = 0.30
+    track_bonus: float = 0.50
     track_guard_gap: float = 0.15
     track_guard_min_score: float = 0.40
     min_per_track_in_prefilter: int = 8
@@ -208,7 +208,7 @@ _LIMIT_DEFAULTS: dict[str, int | float] = {
     "mute_days": 30,
     "min_global_in_prefilter": 8,
     "track_window_days": 7,
-    "track_bonus": 0.30,
+    "track_bonus": 0.50,
     "track_guard_gap": 0.15,
     "track_guard_min_score": 0.40,
     "min_per_track_in_prefilter": 8,
@@ -510,7 +510,7 @@ def _load_profile_v2(
     if not isinstance(tm_raw, dict) or not tm_raw:
         raise ConfigError(f"{ctx}: 'track_mix' must be a non-empty mapping")
     track_mix: dict[str, float] = {}
-    for tid, w_raw in tm_raw.items():
+    for tid, _w_raw in tm_raw.items():
         if tid not in catalog:
             raise ConfigError(f"{ctx} track_mix: unknown track '{tid}'")
         val = _require_number(tm_raw, tid, f"{ctx} track_mix")

@@ -42,7 +42,8 @@ def build_classify_instruction(profile: ProfileConfig) -> str:
         domain = profile.get_track_spec(active[0]).domain_label
         return (
             f"Label each {domain} reading item. Choose `kind` from "
-            "[news, analysis, explainer, research, story] and 1 to 3 `topics` from the allowed list. "
+            "[news, analysis, explainer, research, story] and 1 to 3 `topics` from the allowed "
+            "list. "
             "Use only the title and excerpt."
         )
     return (
@@ -386,6 +387,23 @@ def _compute_adj_score(
     return base_score
 
 
+def _compute_track_adj(
+    track_id: str,
+    live_counts: dict[str, int],
+    active_tracks: list[str],
+    track_mix: dict[str, float],
+    track_bonus: float,
+) -> float:
+    """Compute Tracks 4.1 steering adjustment: clamp(T_k - A_k, -0.5, 0.5) * track_bonus."""
+    if len(active_tracks) <= 1 or track_id not in track_mix:
+        return 0.0
+    total = sum(live_counts.get(t, 0) for t in active_tracks)
+    actual = (live_counts.get(track_id, 0) / total) if total > 0 else 0.0
+    target = float(track_mix.get(track_id, 0.0))
+    delta = max(-0.5, min(0.5, target - actual))
+    return delta * track_bonus
+
+
 def select_picks(
     shortlist: list[Item],
     scores: dict[str, tuple[float, str]],
@@ -397,18 +415,31 @@ def select_picks(
     open_threads: list[dict[str, Any]] | None = None,
     promoted_entries: list[dict[str, Any]] | None = None,
     llm_degraded: bool = False,
+    track_counts_7d: dict[str, int] | None = None,
 ) -> SelectionResult:
-    """Run exact B9 selection algorithm with R10 (hard constraints on all slots) and R21."""
+    """Run B9 + Tracks 4.1/4.3 selection with hard constraints, steering, and deficit guard."""
     warnings: list[str] = []
     threads_list = open_threads or []
     threads_by_id = {str(t.get("id", "")): t for t in threads_list}
     neediest_3 = set(_top_neediest_topics(topic_need, profile.topics, n=3))
 
+    active_tracks = profile.active_tracks()
+    multi_track = len(active_tracks) > 1
+    live_track_counts: dict[str, int] = {
+        tid: int((track_counts_7d or {}).get(tid, 0)) for tid in active_tracks
+    }
+
+    if multi_track:
+        present_tracks = {it.track for it in shortlist}
+        for tid in active_tracks:
+            if tid not in present_tracks:
+                warnings.append(f"track_shortfall:{tid}")
+
     target_global = profile.region_mix["global"]
-    adj_map: dict[str, float] = {}
+    base_region_adj: dict[str, float] = {}
     for it in shortlist:
         base_s = scores.get(it.item_id, (0.0, ""))[0]
-        adj_map[it.item_id] = _compute_adj_score(
+        base_region_adj[it.item_id] = _compute_adj_score(
             it,
             base_s,
             region_share_7d=region_share_7d,
@@ -416,8 +447,46 @@ def select_picks(
             region_bonus=profile.limits.region_bonus,
         )
 
+    def _current_adj(it: Item) -> float:
+        base_val = base_region_adj.get(it.item_id, 0.0)
+        if not multi_track:
+            return base_val
+        return base_val + _compute_track_adj(
+            it.track,
+            live_track_counts,
+            active_tracks,
+            profile.track_mix,
+            profile.limits.track_bonus,
+        )
+
     def _sort_key(it: Item) -> tuple[float, str]:
-        return (-adj_map.get(it.item_id, 0.0), it.item_id)
+        return (-_current_adj(it), it.item_id)
+
+    def _deficit_tracks() -> list[str]:
+        if not multi_track:
+            return []
+        total = sum(live_track_counts.values())
+        deficits: list[tuple[float, str]] = []
+        for tid in active_tracks:
+            actual = (live_track_counts[tid] / total) if total > 0 else 0.0
+            target = float(profile.track_mix.get(tid, 0.0))
+            gap = target - actual
+            if gap > profile.limits.track_guard_gap + 1e-9:
+                deficits.append((-gap, tid))
+        deficits.sort()
+        return [tid for _, tid in deficits]
+
+    def _pick_deficit_candidate(pool: list[Item]) -> Item | None:
+        for tid in _deficit_tracks():
+            cands = [
+                it
+                for it in pool
+                if it.track == tid
+                and scores.get(it.item_id, (0.0, ""))[0] >= profile.limits.track_guard_min_score
+            ]
+            if cands:
+                return sorted(cands, key=_sort_key)[0]
+        return None
 
     picks: list[Pick] = []
     picked_ids: set[str] = set()
@@ -494,6 +563,8 @@ def select_picks(
             )
         )
         picked_ids.add(it.item_id)
+        if it.track in live_track_counts:
+            live_track_counts[it.track] += 1
         if prom == "deep":
             deep_filled += 1
         else:
@@ -529,7 +600,7 @@ def select_picks(
                 item=chosen,
                 role="deep",
                 score=base_s,
-                adj_score=adj_map[chosen.item_id],
+                adj_score=_current_adj(chosen),
                 reason=reason,
                 why_picked=format_why_picked(
                     chosen, threads_by_id=threads_by_id, today_str=today_str
@@ -537,41 +608,67 @@ def select_picks(
             )
         )
         picked_ids.add(chosen.item_id)
+        if chosen.track in live_track_counts:
+            live_track_counts[chosen.track] += 1
         deep_filled += 1
 
     deep_sources = {p.item.source_id for p in picks if p.role == "deep"}
     if skim_filled < skim_slots:
-        wc_cands = [
+        hard_ok_wc = [
             it
             for it in shortlist
             if it.item_id not in picked_ids
-            and it.source_id not in deep_sources
             and _satisfies_hard(it, picks, shortlist, picked_ids)
+        ]
+        wc_cands = [
+            it
+            for it in hard_ok_wc
+            if it.source_id not in deep_sources
             and (
                 it.lane in ("archive", "research")
                 or (primary_topic(it.topics) in neediest_3)
             )
         ]
-        if wc_cands:
+        deficit_wc = _pick_deficit_candidate(wc_cands) if multi_track else None
+        deficit_any = (
+            _pick_deficit_candidate(hard_ok_wc)
+            if (multi_track and deficit_wc is None)
+            else None
+        )
+        if deficit_wc is not None:
+            chosen = deficit_wc
+            is_wc = True
+        elif deficit_any is not None:
+            chosen = deficit_any
+            is_wc = False
+        elif wc_cands:
             chosen = sorted(wc_cands, key=_sort_key)[0]
+            is_wc = True
+        else:
+            chosen = None
+            is_wc = False
+
+        if chosen is not None:
             base_s, reason = scores.get(chosen.item_id, (0.0, ""))
             picks.append(
                 Pick(
                     item=chosen,
                     role="skim",
                     score=base_s,
-                    adj_score=adj_map[chosen.item_id],
+                    adj_score=_current_adj(chosen),
                     reason=reason,
                     why_picked=format_why_picked(
                         chosen,
-                        is_wildcard=True,
+                        is_wildcard=is_wc,
                         threads_by_id=threads_by_id,
                         today_str=today_str,
                     ),
-                    is_wildcard=True,
+                    is_wildcard=is_wc,
                 )
             )
             picked_ids.add(chosen.item_id)
+            if chosen.track in live_track_counts:
+                live_track_counts[chosen.track] += 1
             skim_filled += 1
 
     while skim_filled < skim_slots:
@@ -599,14 +696,17 @@ def select_picks(
         ]
         tier2 = [it for it in hard_ok if it.source_id not in picked_sources]
         pool_for_slot = tier1 or tier2 or hard_ok
-        chosen = sorted(pool_for_slot, key=_sort_key)[0]
+        deficit_pick = _pick_deficit_candidate(pool_for_slot) or _pick_deficit_candidate(hard_ok)
+        chosen = (
+            deficit_pick if deficit_pick is not None else sorted(pool_for_slot, key=_sort_key)[0]
+        )
         base_s, reason = scores.get(chosen.item_id, (0.0, ""))
         picks.append(
             Pick(
                 item=chosen,
                 role="skim",
                 score=base_s,
-                adj_score=adj_map[chosen.item_id],
+                adj_score=_current_adj(chosen),
                 reason=reason,
                 why_picked=format_why_picked(
                     chosen, threads_by_id=threads_by_id, today_str=today_str
@@ -614,6 +714,8 @@ def select_picks(
             )
         )
         picked_ids.add(chosen.item_id)
+        if chosen.track in live_track_counts:
+            live_track_counts[chosen.track] += 1
         skim_filled += 1
 
     thread_cands = [it for it in shortlist if it.lane == "thread"]
@@ -639,7 +741,7 @@ def select_picks(
                     item=best,
                     role="skim",
                     score=base_s,
-                    adj_score=adj_map[best.item_id],
+                    adj_score=_current_adj(best),
                     reason=reason,
                     why_picked=format_why_picked(
                         best,
@@ -669,7 +771,7 @@ def select_picks(
                     item=best,
                     role="skim",
                     score=base_s,
-                    adj_score=adj_map[best.item_id],
+                    adj_score=_current_adj(best),
                     reason=reason,
                     why_picked=format_why_picked(
                         best,

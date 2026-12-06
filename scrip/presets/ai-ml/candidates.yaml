@@ -1,0 +1,159 @@
+# Unverified AI and Machine Learning candidate homepages (Tracks PRD section 7, T15).
+# Feed URLs MUST be discovered from <link rel="alternate"> only — never guessed.
+# All entries remain enabled: false until verified live via verify-ai-ml-sources.yml.
+- id: huggingface-blog
+  name: Hugging Face Blog
+  homepage: https://huggingface.co/blog
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints: [llm-foundations, ml-systems-efficiency, applied-ml-engineering]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: google-research-blog
+  name: Google Research Blog
+  homepage: https://research.google/blog/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: research
+  kind_mode: auto
+  access: free
+  topic_hints: [llm-foundations, generative-models, representation-learning]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: google-deepmind-blog
+  name: Google DeepMind Blog
+  homepage: https://deepmind.google/discover/blog/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: research
+  kind_mode: auto
+  access: free
+  topic_hints: [reinforcement-learning, llm-foundations, interpretability-safety]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: bair-blog
+  name: BAIR Blog
+  homepage: https://bair.berkeley.edu/blog/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: research
+  kind_mode: auto
+  access: free
+  topic_hints: [reinforcement-learning, agents-tool-use, representation-learning]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: the-gradient
+  name: The Gradient
+  homepage: https://thegradient.pub/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: trusted
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints: [llm-foundations, interpretability-safety, evaluation-benchmarks]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: lil-log
+  name: "Lil'Log"
+  homepage: https://lilianweng.github.io/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: explainer
+  kind_mode: auto
+  access: free
+  topic_hints: [llm-foundations, agents-tool-use, interpretability-safety]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: ahead-of-ai
+  name: Ahead of AI
+  homepage: https://magazine.sebastianraschka.com/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: explainer
+  kind_mode: auto
+  access: free
+  topic_hints: [llm-foundations, optimization-theory, applied-ml-engineering]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: jay-alammar
+  name: Jay Alammar
+  homepage: https://jalammar.github.io/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: explainer
+  kind_mode: auto
+  access: free
+  topic_hints: [llm-foundations, representation-learning, generative-models]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: chip-huyen
+  name: Chip Huyen
+  homepage: https://huyenchip.com/blog/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints: [applied-ml-engineering, ml-systems-efficiency, evaluation-benchmarks]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: eugene-yan
+  name: Eugene Yan
+  homepage: https://eugeneyan.com/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: trusted
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints: [applied-ml-engineering, evaluation-benchmarks, llm-foundations]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: simon-willison
+  name: Simon Willison
+  homepage: https://simonwillison.net/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: trusted
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints: [agents-tool-use, applied-ml-engineering, llm-foundations]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false
+- id: import-ai
+  name: Import AI
+  homepage: https://importai.substack.com/
+  feed_url: null
+  track: ai-ml
+  region: null
+  tier: trusted
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints: [llm-foundations, interpretability-safety, evaluation-benchmarks]
+  archive: {enabled: false, type: none, url: null}
+  enabled: false

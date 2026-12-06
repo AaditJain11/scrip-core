@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import math
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
@@ -56,15 +58,23 @@ def _apply_keyword_topics(
 
 
 def _arxiv_candidate_to_item(
-    cand: Candidate, profile: ProfileConfig, *, lane: str = "research"
+    cand: Candidate,
+    profile: ProfileConfig,
+    *,
+    lane: str = "research",
+    track: str = "finance",
 ) -> Item:
     excerpt, thin = truncate_excerpt(cand.abstract, profile.max_excerpt_chars)
+    spec = profile.get_track_spec(track)
+    tr_cfg = profile.tracks.get(track)
+    t_topics = tr_cfg.topics if tr_cfg is not None else profile.topics
+    tk = tr_cfg.topic_keywords if tr_cfg is not None else profile.topic_keywords
     topics = assign_topics_from_keywords(
         cand.title,
         excerpt,
-        profile.topics,
-        profile.topic_keywords,
-        topic_hints=["quant-research"],
+        t_topics,
+        tk,
+        topic_hints=[spec.arxiv_default_topic],
     )
     return Item(
         item_id=cand.paper_id,
@@ -74,7 +84,7 @@ def _arxiv_candidate_to_item(
         published=cand.published or None,
         excerpt=excerpt,
         kind="research",
-        region="global",
+        region=("global" if spec.region_enabled else None),
         tier="trusted",
         access="free",
         topics=topics,
@@ -83,6 +93,7 @@ def _arxiv_candidate_to_item(
         triggered_by=cand.triggered_by,
         thin_excerpt=thin,
         source_name="arXiv",
+        track=track,
     )
 
 
@@ -153,6 +164,23 @@ def build_fresh_lane(
     return fresh, relaxed
 
 
+def _score_arxiv_items_bm25(
+    items: list[Item],
+    keywords: list[str],
+    interests: str,
+    *,
+    top_k: int = 20,
+) -> list[tuple[float, Item]]:
+    """Score arXiv items locally with BM25 against track keywords + interests (Tracks 4.4)."""
+    query_str = " ".join(p for p in [*keywords, interests] if p and p.strip())
+    if not query_str.strip() or not items:
+        return []
+    hits = search_bm25(query_str, items)
+    scored = [(h.score, h.doc) for h in hits if h.score > 0.0]
+    scored.sort(key=lambda pair: (-pair[0], pair[1].item_id))
+    return scored[:top_k]
+
+
 def build_research_lane(
     arxiv_client: ArxivClient,
     profile: ProfileConfig,
@@ -162,38 +190,123 @@ def build_research_lane(
     queue: list[dict[str, Any]],
     steering: dict[str, Any],
     now: datetime | None = None,
+    track_share_7d: dict[str, float] | None = None,
+    sleep_fn: Any = None,
 ) -> tuple[list[Item], bool]:
-    """Fetch arXiv q-fin papers (no keyword filter, cap 30, 7d relaxed once to 14d) (B8.7)."""
+    """Fetch arXiv papers per active track with local BM25 top-20 scaling & T8 dedup (B8.7, 4.4)."""
     ref_now = now or datetime.strptime(today_str, "%Y-%m-%d").replace(tzinfo=UTC)
+    active_tracks = profile.active_tracks()
 
-    def _fetch_and_clean(days: int) -> list[Item]:
-        cands = arxiv_client.search_recent(
-            categories=profile.arxiv_categories,
-            keywords=None,
-            max_results=30,
-            days=days,
-            now=ref_now,
-            lane="research",
-            fetch_size=60,
-        )
-        items = [_arxiv_candidate_to_item(c, profile, lane="research") for c in cands[:30]]
-        return clean_dedup_exclude(
-            items,
-            today_str=today_str,
-            seen=seen,
-            queue=queue,
-            steering=steering,
-            blocked_domains=profile.blocked_domains,
-            blocked_keywords=profile.blocked_keywords,
-            allow_paywalled=profile.allow_paywalled,
-            title_jaccard=profile.limits.title_jaccard,
-            dedup_window_days=profile.limits.dedup_window_days,
-        )[:30]
+    if profile.schema_version < 2 and active_tracks == ["finance"]:
+        def _fetch_v1(days: int) -> list[Item]:
+            cands = arxiv_client.search_recent(
+                categories=profile.arxiv_categories,
+                keywords=None,
+                max_results=30,
+                days=days,
+                now=ref_now,
+                lane="research",
+                fetch_size=60,
+            )
+            items = [
+                _arxiv_candidate_to_item(c, profile, lane="research", track="finance")
+                for c in cands[:30]
+            ]
+            return clean_dedup_exclude(
+                items,
+                today_str=today_str,
+                seen=seen,
+                queue=queue,
+                steering=steering,
+                blocked_domains=profile.blocked_domains,
+                blocked_keywords=profile.blocked_keywords,
+                allow_paywalled=profile.allow_paywalled,
+                title_jaccard=profile.limits.title_jaccard,
+                dedup_window_days=profile.limits.dedup_window_days,
+            )[:30]
 
-    items = _fetch_and_clean(7)
+        items = _fetch_v1(7)
+        relaxed = False
+        if not items:
+            items = _fetch_v1(14)
+            relaxed = True
+        return items, relaxed
+
+    sleeper = sleep_fn if sleep_fn is not None else time.sleep
+    shares = track_share_7d or {}
+
+    def _track_deficit(tid: str) -> float:
+        return float(profile.track_mix.get(tid, 0.0)) - float(shares.get(tid, 0.0))
+
+    def _fetch_multi(days: int) -> list[Item]:
+        winners: dict[str, tuple[float, float, str, Item]] = {}
+        per_track_lists: dict[str, list[tuple[float, Item]]] = {}
+
+        for idx, tid in enumerate(active_tracks):
+            if idx > 0:
+                sleeper(3.0)
+            tr = profile.tracks[tid]
+            cands = arxiv_client.search_recent(
+                categories=tr.arxiv_categories,
+                keywords=None,
+                max_results=100,
+                days=days,
+                now=ref_now,
+                lane="research",
+                fetch_size=100,
+            )
+            raw_items = [
+                _arxiv_candidate_to_item(c, profile, lane="research", track=tid)
+                for c in cands[:100]
+            ]
+            cleaned = clean_dedup_exclude(
+                raw_items,
+                today_str=today_str,
+                seen=seen,
+                queue=queue,
+                steering=steering,
+                blocked_domains=profile.blocked_domains,
+                blocked_keywords=profile.blocked_keywords_for_track(tid),
+                allow_paywalled=profile.allow_paywalled,
+                title_jaccard=profile.limits.title_jaccard,
+                dedup_window_days=profile.limits.dedup_window_days,
+            )
+            kw_flat: list[str] = []
+            for kws in tr.topic_keywords.values():
+                kw_flat.extend(kws)
+            scored = _score_arxiv_items_bm25(cleaned, kw_flat, tr.interests, top_k=20)
+            per_track_lists[tid] = scored
+
+            t_def = _track_deficit(tid)
+            for sc, it in scored:
+                prev = winners.get(it.item_id)
+                if prev is None:
+                    winners[it.item_id] = (sc, t_def, tid, it)
+                else:
+                    prev_sc, prev_def, prev_tid, _ = prev
+                    if (sc > prev_sc + 1e-9) or (
+                        abs(sc - prev_sc) <= 1e-9
+                        and (
+                            t_def > prev_def + 1e-9
+                            or (abs(t_def - prev_def) <= 1e-9 and tid < prev_tid)
+                        )
+                    ):
+                        winners[it.item_id] = (sc, t_def, tid, it)
+
+        out: list[Item] = []
+        for tid in active_tracks:
+            kept_for_track = 0
+            for _, it in per_track_lists.get(tid, []):
+                win = winners.get(it.item_id)
+                if win is not None and win[2] == tid and kept_for_track < 20:
+                    out.append(win[3])
+                    kept_for_track += 1
+        return out
+
+    items = _fetch_multi(7)
     relaxed = False
     if not items:
-        items = _fetch_and_clean(14)
+        items = _fetch_multi(14)
         relaxed = True
     return items, relaxed
 
@@ -414,8 +527,13 @@ def build_thread_lane(
                     if prev is None or sc > prev[0]:
                         per_thread_candidates[ait.item_id] = (sc, ait)
 
+        th_track = th.get("track")
+        boosted_vals = [
+            (sc + (0.05 if th_track and it.track == th_track else 0.0), it)
+            for sc, it in per_thread_candidates.values()
+        ]
         top_sorted = sorted(
-            per_thread_candidates.values(),
+            boosted_vals,
             key=lambda pair: (-pair[0], pair[1].item_id),
         )
         result.thread_debug.append(
@@ -573,9 +691,13 @@ def _largest_remainder_quotas(
     weights: dict[str, float],
     capacities: dict[str, int],
     target_total: int,
+    *,
+    key_order: tuple[str, ...] | list[str] | None = None,
 ) -> dict[str, int]:
-    """Allocate up to target_total slots across lanes via largest-remainder rounding."""
-    lane_order = ("thread", "archive", "research", "fresh")
+    """Allocate up to target_total slots across keys via largest-remainder rounding."""
+    lane_order = (
+        tuple(key_order) if key_order is not None else ("thread", "archive", "research", "fresh")
+    )
     active = [ln for ln in lane_order if capacities.get(ln, 0) > 0 and weights.get(ln, 0.0) > 0]
     quotas: dict[str, int] = {ln: 0 for ln in capacities}
     remaining_slots = min(target_total, sum(capacities.get(ln, 0) for ln in active))
@@ -653,33 +775,110 @@ def prefilter_candidates(
         )
         scored_by_lane[lane_name] = scored
 
-    capacities = {ln: len(v) for ln, v in scored_by_lane.items()}
-    quotas = _largest_remainder_quotas(profile.lanes, capacities, profile.limits.prefilter_size)
+    active_tracks = profile.active_tracks()
+    if len(active_tracks) <= 1:
+        capacities = {ln: len(v) for ln, v in scored_by_lane.items()}
+        quotas = _largest_remainder_quotas(profile.lanes, capacities, profile.limits.prefilter_size)
 
-    selected: list[Item] = []
-    unselected: list[Item] = []
-    for lane_name, scored in scored_by_lane.items():
-        q = quotas.get(lane_name, 0)
-        for idx, (_, it) in enumerate(scored):
-            if idx < q:
-                selected.append(it)
-            else:
-                unselected.append(it)
+        selected: list[Item] = []
+        unselected: list[Item] = []
+        for lane_name, scored in scored_by_lane.items():
+            q = quotas.get(lane_name, 0)
+            for idx, (_, it) in enumerate(scored):
+                if idx < q:
+                    selected.append(it)
+                else:
+                    unselected.append(it)
 
-    min_global = profile.limits.min_global_in_prefilter
-    global_selected = sum(1 for it in selected if it.region == "global")
-    unselected_globals = [it for it in unselected if it.region == "global"]
-    unselected_globals.sort(key=lambda it: (-pre_scores[it.item_id], it.item_id))
+        spec_single = profile.get_track_spec(active_tracks[0]) if active_tracks else None
+        if spec_single is None or spec_single.region_enabled:
+            min_global = profile.limits.min_global_in_prefilter
+            global_selected = sum(1 for it in selected if it.region == "global")
+            unselected_globals = [it for it in unselected if it.region == "global"]
+            unselected_globals.sort(key=lambda it: (-pre_scores[it.item_id], it.item_id))
 
-    while global_selected < min_global and unselected_globals:
-        india_selected = [it for it in selected if it.region == "india"]
-        if not india_selected:
-            break
-        worst_india = min(india_selected, key=lambda it: (pre_scores[it.item_id], it.item_id))
-        best_global = unselected_globals.pop(0)
-        selected.remove(worst_india)
-        selected.append(best_global)
-        global_selected += 1
+            while global_selected < min_global and unselected_globals:
+                india_selected = [it for it in selected if it.region == "india"]
+                if not india_selected:
+                    break
+                worst_india = min(
+                    india_selected, key=lambda it: (pre_scores[it.item_id], it.item_id)
+                )
+                best_global = unselected_globals.pop(0)
+                selected.remove(worst_india)
+                selected.append(best_global)
+                global_selected += 1
+
+        selected.sort(key=lambda it: (-pre_scores[it.item_id], it.item_id))
+        return selected, pre_scores
+
+    # Multi-track shortlist allocation (Tracks 4.2)
+    by_track_lane: dict[str, dict[str, list[tuple[float, Item]]]] = {
+        tid: {ln: [] for ln in scored_by_lane} for tid in active_tracks
+    }
+    for ln, scored in scored_by_lane.items():
+        for ps, it in scored:
+            if it.track in by_track_lane:
+                by_track_lane[it.track][ln].append((ps, it))
+
+    track_caps = {
+        tid: sum(len(v) for v in by_track_lane[tid].values()) for tid in active_tracks
+    }
+    active_weights = {tid: profile.track_mix[tid] for tid in active_tracks}
+    track_quotas = _largest_remainder_quotas(
+        active_weights, track_caps, profile.limits.prefilter_size, key_order=active_tracks
+    )
+
+    floor = profile.limits.min_per_track_in_prefilter
+    floors = {tid: min(floor, track_caps[tid]) for tid in active_tracks}
+    for tid in active_tracks:
+        while track_quotas[tid] < floors[tid]:
+            donors = [
+                d for d in active_tracks if d != tid and track_quotas[d] > floors[d]
+            ]
+            if not donors:
+                break
+            donor = max(donors, key=lambda d: (track_quotas[d] - floors[d], d))
+            track_quotas[donor] -= 1
+            track_quotas[tid] += 1
+
+    selected = []
+    for tid in active_tracks:
+        t_budget = track_quotas[tid]
+        if t_budget <= 0:
+            continue
+        lane_caps = {ln: len(v) for ln, v in by_track_lane[tid].items()}
+        lane_quotas = _largest_remainder_quotas(profile.lanes, lane_caps, t_budget)
+        t_sel: list[Item] = []
+        t_unsel: list[Item] = []
+        for ln, scored in by_track_lane[tid].items():
+            q = lane_quotas.get(ln, 0)
+            for idx, (_, it) in enumerate(scored):
+                if idx < q:
+                    t_sel.append(it)
+                else:
+                    t_unsel.append(it)
+
+        if profile.get_track_spec(tid).region_enabled:
+            scaled_min_global = math.ceil(
+                profile.limits.min_global_in_prefilter * t_budget / 40
+            )
+            global_sel = sum(1 for it in t_sel if it.region == "global")
+            unsel_globals = [it for it in t_unsel if it.region == "global"]
+            unsel_globals.sort(key=lambda it: (-pre_scores[it.item_id], it.item_id))
+            while global_sel < scaled_min_global and unsel_globals:
+                india_sel = [it for it in t_sel if it.region == "india"]
+                if not india_sel:
+                    break
+                worst_india = min(
+                    india_sel, key=lambda it: (pre_scores[it.item_id], it.item_id)
+                )
+                best_global = unsel_globals.pop(0)
+                t_sel.remove(worst_india)
+                t_sel.append(best_global)
+                global_sel += 1
+
+        selected.extend(t_sel)
 
     selected.sort(key=lambda it: (-pre_scores[it.item_id], it.item_id))
     return selected, pre_scores

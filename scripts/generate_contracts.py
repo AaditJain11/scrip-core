@@ -423,6 +423,136 @@ def _generate_all_contracts_inner() -> dict[str, str]:
                 }
             )
 
+
+    # --- 8. Tracks v2 contracts: dual-track setup, AI/ML pick issue, /split reply, v2 outcomes ---
+    dual_payload = {
+        "v": 2,
+        "track_mix": {"ai-ml": 0.7, "finance": 0.3},
+        "tracks": {
+            "ai-ml": {
+                "preset": "default",
+                "topics": ["llm-foundations", "agents-tool-use", "ml-systems-efficiency"],
+                "interests": "LLMs, agents and efficient inference",
+            },
+            "finance": {
+                "preset": "india",
+                "topics": ["macro-economy", "central-banking-rates", "equity-markets"],
+                "interests": "Indian and global markets",
+                "region_mix": "india_heavy",
+            },
+        },
+        "level": "curious generalist",
+        "timezone": "Asia/Kolkata",
+        "extra_sources": [],
+    }
+    dual_setup_body = (
+        "Setup submitted from Scrip Web.\n\n"
+        f"<!-- scrip:setup {json.dumps(dual_payload, separators=(',', ':'))} -->\n"
+    )
+    out["setup_issue_dual_track.json"] = _json_pretty(
+        {
+            "title": "Scrip setup",
+            "labels": ["scrip", "scrip-setup"],
+            "body": dual_setup_body,
+        }
+    )
+
+    with tempfile.TemporaryDirectory() as td:
+        repo = _make_base_user_repo(Path(td))
+        with patch.dict(os.environ, base_env, clear=True):
+            ok_v2, probs_v2, summary_v2 = apply_setup_payload(dual_payload, repo_root=repo)
+            assert ok_v2 and not probs_v2, probs_v2
+            out["onboard_v2_success_outcome.json"] = _json_pretty(
+                {"ok": ok_v2, "problems": probs_v2, "summary": summary_v2}
+            )
+
+            prof_v2 = load_profile(repo / "profile.yaml")
+            from datetime import date as _date
+
+            from scrip.issues import (
+                build_issue_labels,
+                build_issue_title,
+                render_pick_issue_body,
+            )
+            from scrip.models import Item as _Item
+            from scrip.ranker import Pick as _Pick
+
+            ai_item = _Item(
+                item_id="arxiv:2612.01234",
+                url="https://arxiv.org/abs/2612.01234",
+                title="Speculative Decoding with Draft Tree Verification",
+                source_id="arxiv",
+                source_name="arXiv",
+                published="2026-12-05",
+                excerpt=(
+                    "We analyze tree-structured speculative decoding for transformer inference."
+                ),
+                kind="research",
+                region=None,
+                tier="trusted",
+                access="free",
+                topics=["ml-systems-efficiency", "llm-foundations"],
+                reading_minutes=18,
+                lane="research",
+                track="ai-ml",
+            )
+            ai_pick = _Pick(
+                item=ai_item,
+                role="deep",
+                score=0.91,
+                adj_score=0.91,
+                reason="Strong systems analysis of speculative decoding throughput.",
+                why_picked="Recent research from arXiv in your ai-ml categories.",
+            )
+            out["pick_issue_ai_ml.json"] = _json_pretty(
+                {
+                    "title": build_issue_title(ai_pick),
+                    "labels": build_issue_labels(ai_pick),
+                    "body": render_pick_issue_body(ai_pick, _date(2026, 12, 5), prof_v2),
+                }
+            )
+
+            gh_sp = _mock_gh()
+            ev_split = {
+                "action": "created",
+                "issue": {
+                    "number": 12,
+                    "state": "open",
+                    "labels": [{"name": "scrip"}, {"name": "pick"}],
+                    "body": "",
+                },
+                "comment": {"user": {"login": ACCOUNT, "type": "User"}, "body": "/split ai-ml 60"},
+            }
+            split_out = handle_issue_comment_event(
+                ev_split, prof_v2, repo_root=repo, gh_client=gh_sp
+            )
+            assert split_out.confirmation is not None
+            out["split_reply_comment.md"] = split_out.confirmation + "\n"
+
+    with tempfile.TemporaryDirectory() as td:
+        repo = _make_base_user_repo(Path(td))
+        bad_v2 = {
+            "v": 2,
+            "track_mix": {"ai-ml": 0.65, "finance": 0.35},
+            "tracks": {
+                "ai-ml": {
+                    "preset": "nonexistent",
+                    "topics": ["llm-foundations"],
+                    "interests": "x" * 201,
+                    "region_mix": "india_heavy",
+                },
+            },
+            "level": "grandmaster",
+            "timezone": "Mars/Olympus",
+            "extra_sources": [],
+        }
+        with patch.dict(os.environ, base_env, clear=True):
+            ok_bad, probs_bad, _ = apply_setup_payload(bad_v2, repo_root=repo)
+            assert not ok_bad
+            out["onboard_v2_failure_outcome.json"] = _json_pretty(
+                {"ok": ok_bad, "problems": probs_bad}
+            )
+
     return out
 
 

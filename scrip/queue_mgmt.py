@@ -41,8 +41,13 @@ def enqueue_item(
         "title": str(entry.get("title") or ""),
         "url": str(entry.get("url") or ""),
         "source_id": str(entry.get("source_id") or ""),
+        "track": str(entry.get("track") or "finance"),
         "kind": str(entry.get("kind") or "analysis"),
-        "region": str(entry.get("region") or "india"),
+        "region": (
+            str(entry["region"])
+            if entry.get("region") is not None
+            else (None if "region" in entry else "india")
+        ),
         "tier": str(entry.get("tier") or "trusted"),
         "access": str(entry.get("access") or "unknown"),
         "topics": list(entry.get("topics") or []),
