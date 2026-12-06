@@ -35,10 +35,16 @@ class TestTrackCatalogAndM1(unittest.TestCase):
         self.assertEqual(len(cat["ai-ml"].topics), 12)
         self.assertEqual(cat["ai-ml"].presets, ["default", "research-only"])
 
-        # AI/ML presets are arXiv-only (T15)
-        for pname in ("default", "research-only"):
-            p = load_preset(pname, track="ai-ml")
-            self.assertEqual(p["sources"], [])
+        # AI/ML default preset has the 8 live-verified feeds (T15); research-only stays arXiv-only
+        p_def = load_preset("default", track="ai-ml")
+        self.assertEqual(len(p_def["sources"]), 8)
+        for src in p_def["sources"]:
+            self.assertEqual(src["track"], "ai-ml")
+            self.assertIsNone(src["region"])
+            self.assertTrue(src["enabled"])
+            self.assertTrue(str(src["feed_url"]).startswith("https://"))
+        p_res = load_preset("research-only", track="ai-ml")
+        self.assertEqual(p_res["sources"], [])
 
     def test_ai_ml_prompt_pack_has_no_finance_language(self) -> None:
         it = Item(

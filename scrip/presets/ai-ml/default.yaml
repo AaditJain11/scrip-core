@@ -1,16 +1,169 @@
 name: AI and ML default
-description: arXiv AI and ML papers by default. Fewer blogs for now, so expect more research papers.
+description: Eight live-verified AI and ML research blogs plus arXiv cs.LG/cs.AI/cs.CL/stat.ML
+  papers.
 default_topics:
+- llm-foundations
+- agents-tool-use
+- reinforcement-learning
+- representation-learning
+- generative-models
+- evaluation-benchmarks
+- interpretability-safety
+- ml-systems-efficiency
+- time-series-forecasting
+- probabilistic-ml-statistics
+- applied-ml-engineering
+- optimization-theory
+sources:
+- id: bair-blog
+  name: BAIR Blog
+  homepage: https://bair.berkeley.edu/blog/
+  feed_url: https://bair.berkeley.edu/blog/feed.xml
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: research
+  kind_mode: auto
+  access: free
+  topic_hints:
+  - reinforcement-learning
+  - agents-tool-use
+  - representation-learning
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
+- id: the-gradient
+  name: The Gradient
+  homepage: https://thegradient.pub/
+  feed_url: https://thegradient.pub/rss/
+  track: ai-ml
+  region: null
+  tier: trusted
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints:
+  - llm-foundations
+  - interpretability-safety
+  - evaluation-benchmarks
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
+- id: lil-log
+  name: Lil'Log
+  homepage: https://lilianweng.github.io/
+  feed_url: https://lilianweng.github.io/index.xml
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: explainer
+  kind_mode: auto
+  access: free
+  topic_hints:
   - llm-foundations
   - agents-tool-use
-  - reinforcement-learning
+  - interpretability-safety
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
+- id: ahead-of-ai
+  name: Ahead of AI
+  homepage: https://magazine.sebastianraschka.com/
+  feed_url: https://magazine.sebastianraschka.com/feed
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: explainer
+  kind_mode: auto
+  access: free
+  topic_hints:
+  - llm-foundations
+  - optimization-theory
+  - applied-ml-engineering
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
+- id: jay-alammar
+  name: Jay Alammar
+  homepage: https://jalammar.github.io/
+  feed_url: https://jalammar.github.io/feed.xml
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: explainer
+  kind_mode: auto
+  access: free
+  topic_hints:
+  - llm-foundations
   - representation-learning
   - generative-models
-  - evaluation-benchmarks
-  - interpretability-safety
-  - ml-systems-efficiency
-  - time-series-forecasting
-  - probabilistic-ml-statistics
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
+- id: chip-huyen
+  name: Chip Huyen
+  homepage: https://huyenchip.com/blog/
+  feed_url: https://huyenchip.com/feed.xml
+  track: ai-ml
+  region: null
+  tier: core
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints:
   - applied-ml-engineering
-  - optimization-theory
-sources: []
+  - ml-systems-efficiency
+  - evaluation-benchmarks
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
+- id: eugene-yan
+  name: Eugene Yan
+  homepage: https://eugeneyan.com/
+  feed_url: https://eugeneyan.com/rss/
+  track: ai-ml
+  region: null
+  tier: trusted
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints:
+  - applied-ml-engineering
+  - evaluation-benchmarks
+  - llm-foundations
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
+- id: simon-willison
+  name: Simon Willison
+  homepage: https://simonwillison.net/
+  feed_url: https://simonwillison.net/atom/everything/
+  track: ai-ml
+  region: null
+  tier: trusted
+  default_kind: analysis
+  kind_mode: auto
+  access: free
+  topic_hints:
+  - agents-tool-use
+  - applied-ml-engineering
+  - llm-foundations
+  archive:
+    enabled: false
+    type: none
+    url: null
+  enabled: true
