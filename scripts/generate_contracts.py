@@ -553,6 +553,54 @@ def _generate_all_contracts_inner() -> dict[str, str]:
                 {"ok": ok_bad, "problems": probs_bad}
             )
 
+        # T31: Onboarding nopicks outcome sample (settings saved, daily run failed/0 picks)
+        with tempfile.TemporaryDirectory() as np_tmp:
+            np_repo = Path(np_tmp) / "repo"
+            np_repo.mkdir()
+            (np_repo / "runs").mkdir()
+            (np_repo / "runs" / "2026-12-06.log.json").write_text(
+                json.dumps(
+                    {
+                        "date": "2026-12-06",
+                        "picks": [],
+                        "warnings": ["verify_models_degraded: Gemini HTTP 429 rate limit"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            np_env = {**base_env, "RUNNER_TEMP": np_tmp}
+            with patch.dict(os.environ, np_env, clear=True):
+                from scrip.onboard import _write_status
+
+                _write_status(
+                    42,
+                    {
+                        "ok": True,
+                        "problems": [],
+                        "summary": {
+                            "preset": "default",
+                            "topics_count": 6,
+                            "sources_count": 15,
+                            "timezone": "UTC",
+                        },
+                    },
+                )
+                ok_np, comment_np = finish_onboarding(
+                    issue_number=42,
+                    repo_root=np_repo,
+                    apply_outcome="success",
+                    daily_outcome="failure",
+                    commit_outcome="success",
+                )
+                assert ok_np is True
+                out["onboard_nopicks_outcome.json"] = _json_pretty(
+                    {
+                        "ok": ok_np,
+                        "label": "scrip-setup-nopicks",
+                        "comment": comment_np,
+                    }
+                )
+
     return out
 
 

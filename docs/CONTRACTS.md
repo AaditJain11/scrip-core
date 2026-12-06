@@ -108,3 +108,4 @@ pytest -v tests/test_contracts_drift.py
 - `contracts/onboard_v2_failure_outcome.json` — Multi-error rejection outcome for an invalid v2 payload (writes nothing).
 - `contracts/pick_issue_ai_ml.json` — AI and Machine Learning pick issue (`track:ai-ml`, no `region:*` label, no `**Region:**`, ML prompt pack).
 - `contracts/split_reply_comment.md` — Confirmation comment posted for `/split ai-ml 60`.
+- `contracts/onboard_nopicks_outcome.json`: Onboarding `nopicks` outcome (label `scrip-setup-nopicks`, plain-text comment starting with `Your settings are saved.`, `<= 600` chars) (T27, T31).

@@ -14,3 +14,4 @@
 - **Section 3.1 / 9:** Default `limits.track_bonus` calibrated to `0.50` by 14-day simulation (all 7-day rolling windows after day 7 within +/-3.33pp across 70/30, 50/50, 30/70).
 - **Section 4.4:** `build_research_lane` applies BM25 top-20 scaling on all schema 2 profiles while keeping the legacy 30-cap path for `schema_version < 2` so existing v1 tests pass unchanged.
 - **Section 5:** `/source add` accepts canonical `/source add <url> <track> <tier> [region]` and retains backward-compatible parsing for legacy `/source add <url> <india|global> <tier>`.
+- **T27 (Section 14) `nopicks` closing line:** Section 14 was summarized in the batch prompt without verbatim closing-line text; used the conservative plain-text closing line `"Your daily run will try again tomorrow, or you can trigger Scrip Daily Picks from the Actions tab."` so the comment stays plain text, `<= 600` chars, starts with `"Your settings are saved."`, and directs the user clearly.

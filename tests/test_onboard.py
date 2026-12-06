@@ -295,5 +295,148 @@ class TestOnboard(unittest.TestCase):
             gh_fail.close_issue.assert_called_once_with(999)
 
 
+
+    def test_finish_onboarding_outcome_matrix_t27_t28_t32(self) -> None:
+        from scrip.onboard import NOPICKS_CLOSING_LINE, NOPICKS_MAX_CHARS, _write_status
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runner_tmp = root / "runner_tmp"
+            runner_tmp.mkdir()
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "runs").mkdir()
+
+            def _reset_repo(picks: list[str], warnings: list[str] | None = None) -> None:
+                for p in (repo / "runs").glob("*.log.json"):
+                    p.unlink()
+                (repo / "runs" / "2026-12-06.log.json").write_text(
+                    json.dumps({"picks": picks, "warnings": warnings or []}),
+                    encoding="utf-8",
+                )
+
+            with patch.dict(os.environ, {"RUNNER_TEMP": str(runner_tmp)}, clear=True):
+                # 1. apply rejected (status ok=False)
+                _write_status(101, {"ok": False, "problems": ["Select at least 3 topics."]})
+                gh = MagicMock()
+                ok, msg = finish_onboarding(
+                    issue_number=101,
+                    repo_root=repo,
+                    gh_client=gh,
+                    apply_outcome="failure",
+                    daily_outcome="skipped",
+                    commit_outcome="skipped",
+                )
+                self.assertFalse(ok)
+                self.assertIn("Select at least 3 topics.", msg)
+                gh.add_labels.assert_called_once_with(101, ["scrip-setup-failed"])
+
+                # 2. apply crashed (no status file, apply_outcome=failure)
+                gh = MagicMock()
+                ok, msg = finish_onboarding(
+                    issue_number=102,
+                    repo_root=repo,
+                    gh_client=gh,
+                    apply_outcome="failure",
+                    daily_outcome="skipped",
+                    commit_outcome="skipped",
+                )
+                self.assertFalse(ok)
+                gh.add_labels.assert_called_once_with(102, ["scrip-setup-failed"])
+
+                # Prepare valid apply status for remaining cases
+                _write_status(
+                    103,
+                    {
+                        "ok": True,
+                        "problems": [],
+                        "summary": {"preset": "default", "topics_count": 6, "sources_count": 15, "timezone": "UTC"},
+                    },
+                )
+
+                # 3. commit failed -> failed with exact "Could not save your settings."
+                _reset_repo(["p1", "p2", "p3"])
+                gh = MagicMock()
+                ok, msg = finish_onboarding(
+                    issue_number=103,
+                    repo_root=repo,
+                    gh_client=gh,
+                    apply_outcome="success",
+                    daily_outcome="success",
+                    commit_outcome="failure",
+                )
+                self.assertFalse(ok)
+                self.assertIn("Could not save your settings.", msg)
+                gh.add_labels.assert_called_once_with(103, ["scrip-setup-failed"])
+
+                # 4. daily crashed -> nopicks with secret redaction and <= 600 chars
+                _reset_repo(
+                    [],
+                    warnings=[
+                        "verify_models_degraded: key " + "AI" + "zaSyFAKEKEY1234567890 rejected " + ("x" * 700),
+                    ],
+                )
+                gh = MagicMock()
+                ok, msg = finish_onboarding(
+                    issue_number=103,
+                    repo_root=repo,
+                    gh_client=gh,
+                    apply_outcome="success",
+                    daily_outcome="failure",
+                    commit_outcome="success",
+                )
+                self.assertTrue(ok)
+                self.assertTrue(msg.startswith("Your settings are saved."))
+                self.assertTrue(msg.endswith(NOPICKS_CLOSING_LINE))
+                self.assertLessEqual(len(msg), NOPICKS_MAX_CHARS)
+                self.assertNotIn("AI" + "zaSyFAKEKEY", msg)
+                gh.add_labels.assert_called_once_with(103, ["scrip-setup-nopicks"])
+
+                # 5. daily succeeded but opened 0 picks -> nopicks
+                _reset_repo([])
+                gh = MagicMock()
+                ok, msg = finish_onboarding(
+                    issue_number=103,
+                    repo_root=repo,
+                    gh_client=gh,
+                    apply_outcome="success",
+                    daily_outcome="success",
+                    commit_outcome="success",
+                )
+                self.assertTrue(ok)
+                self.assertTrue(msg.startswith("Your settings are saved."))
+                gh.add_labels.assert_called_once_with(103, ["scrip-setup-nopicks"])
+
+                # 6. success (apply ok, commit ok, daily ok, picks > 0)
+                _reset_repo(["p1", "p2", "p3"])
+                gh = MagicMock()
+                ok, msg = finish_onboarding(
+                    issue_number=103,
+                    repo_root=repo,
+                    gh_client=gh,
+                    apply_outcome="success",
+                    daily_outcome="success",
+                    commit_outcome="success",
+                )
+                self.assertTrue(ok)
+                self.assertIn("**3** pick(s)", msg)
+                gh.add_labels.assert_not_called()
+
+                # 7a. missing-variables fallback (older workflow) with 0 picks -> nopicks
+                _reset_repo([])
+                gh = MagicMock()
+                ok, msg = finish_onboarding(issue_number=103, repo_root=repo, gh_client=gh)
+                self.assertTrue(ok)
+                self.assertTrue(msg.startswith("Your settings are saved."))
+                gh.add_labels.assert_called_once_with(103, ["scrip-setup-nopicks"])
+
+                # 7b. missing-variables fallback (older workflow) with >0 picks -> success
+                _reset_repo(["p1", "p2"])
+                gh = MagicMock()
+                ok, msg = finish_onboarding(issue_number=103, repo_root=repo, gh_client=gh)
+                self.assertTrue(ok)
+                self.assertIn("**2** pick(s)", msg)
+                gh.add_labels.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

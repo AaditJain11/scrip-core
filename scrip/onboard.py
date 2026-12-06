@@ -561,24 +561,91 @@ def apply_setup_payload(
     return (True, [], summary)
 
 
-def _count_first_picks(repo_root: Path) -> int:
+NOPICKS_LABEL = "scrip-setup-nopicks"
+NOPICKS_MAX_CHARS = 600
+NOPICKS_CLOSING_LINE = (
+    "Your daily run will try again tomorrow, or you can trigger Scrip Daily Picks "
+    "from the Actions tab."
+)
+_SECRET_TOKEN_RE = re.compile(
+    "(?:"
+    + "AI" + "za[0-9A-Za-z_\-]{10,}|"
+    + "gh[pousr]_[0-9A-Za-z_]{10,}|"
+    + "github_" + "pat_[0-9A-Za-z_]{10,}|"
+    + "Bearer\s+[0-9A-Za-z._\-]{8,})"
+)
+
+
+def _read_latest_run_log(repo_root: Path) -> dict[str, Any] | None:
     runs_dir = repo_root / "runs"
     if not runs_dir.exists():
-        return 0
+        return None
     logs = sorted(runs_dir.glob("*.log.json"), reverse=True)
     if not logs:
-        return 0
+        return None
     try:
         data = json.loads(logs[0].read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
     except Exception:
+        return None
+
+
+def _count_picks_from_run_log(run_log: dict[str, Any] | None) -> int:
+    if not isinstance(run_log, dict):
         return 0
-    picks = data.get("picks")
+    picks = run_log.get("picks")
     if isinstance(picks, list):
         return len(picks)
-    created = data.get("created_issues")
+    created = run_log.get("created_issues")
     if isinstance(created, list):
         return len(created)
     return 0
+
+
+def _count_first_picks(repo_root: Path) -> int:
+    return _count_picks_from_run_log(_read_latest_run_log(repo_root))
+
+
+def _sanitize_plain_text(raw: str) -> str:
+    cleaned = _SECRET_TOKEN_RE.sub("[redacted]", str(raw or ""))
+    cleaned = re.sub(r"[`*_#<>]+", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
+def _build_nopicks_comment(
+    *,
+    daily_outcome: str | None,
+    run_log: dict[str, Any] | None,
+) -> str:
+    prefix = "Your settings are saved."
+    closing = NOPICKS_CLOSING_LINE
+
+    if daily_outcome is not None and daily_outcome != "success":
+        reason_parts = [f"The first daily run did not finish ({_sanitize_plain_text(daily_outcome)})."]
+    else:
+        reason_parts = ["The first daily run opened 0 picks."]
+
+    warnings = run_log.get("warnings") if isinstance(run_log, dict) else None
+    if isinstance(warnings, list):
+        clean_warns = [_sanitize_plain_text(str(w)) for w in warnings if str(w).strip()]
+        if clean_warns:
+            reason_parts.append("Details: " + "; ".join(clean_warns[:3]) + ".")
+
+    reason = " ".join(reason_parts).strip()
+    overhead = len(prefix) + 1 + 1 + len(closing)
+    budget = max(0, NOPICKS_MAX_CHARS - overhead)
+    if len(reason) > budget:
+        reason = reason[: max(0, budget - 3)].rstrip() + "..."
+    comment = f"{prefix} {reason} {closing}" if reason else f"{prefix} {closing}"
+    return comment[:NOPICKS_MAX_CHARS]
+
+
+def _normalize_outcome(val: str | None) -> str | None:
+    if val is None:
+        return None
+    clean = str(val).strip().lower()
+    return clean or None
 
 
 def _is_owner_setup_event(event: dict[str, Any], repo_owner: str) -> tuple[bool, int | None, str]:
@@ -603,36 +670,69 @@ def finish_onboarding(
     issue_number: int,
     repo_root: str | Path = ".",
     gh_client: GitHubClient | None = None,
+    apply_outcome: str | None = None,
+    daily_outcome: str | None = None,
+    commit_outcome: str | None = None,
 ) -> tuple[bool, str]:
-    """Post final summary or failure comment, label if failed, and close the setup issue."""
+    """Post final summary, nopicks notice, or failure comment and close the setup issue (T27, T28)."""
     base = Path(repo_root)
     status = _read_status(issue_number)
+    apply_oc = _normalize_outcome(apply_outcome)
+    daily_oc = _normalize_outcome(daily_outcome)
+    commit_oc = _normalize_outcome(commit_outcome)
 
-    if status and status.get("ok") is True:
-        picks_count = _count_first_picks(base)
-        s = status.get("summary") or {}
-        comment = (
-            f"Setup complete! Applied preset `{s.get('preset', '')}` "
-            f"({s.get('topics_count', 0)} topics, {s.get('sources_count', 0)} sources, "
-            f"timezone `{s.get('timezone', '')}`).\n\n"
-            f"First daily run opened **{picks_count}** pick(s). "
-            f"Check your Issues tab (or Scrip Web) to start reading."
-        )
+    # Outcome: failed (apply rejected, apply crashed, or missing status file)
+    if not status or status.get("ok") is not True or (apply_oc is not None and apply_oc != "success"):
+        problems = (status or {}).get("problems") or [
+            "Onboarding did not complete. Check the Actions tab for details."
+        ]
+        bullets = "\n".join(f"- {p}" for p in problems)
+        comment = f"Setup could not be applied. No files were changed:\n\n{bullets}"
         if gh_client is not None:
+            gh_client.ensure_labels(["scrip-setup-failed"])
+            gh_client.add_labels(issue_number, ["scrip-setup-failed"])
+            gh_client.add_comment(issue_number, comment)
+            gh_client.close_issue(issue_number)
+        return (False, comment)
+
+    # Outcome: failed (commit step failed)
+    if commit_oc is not None and commit_oc != "success":
+        comment = "Could not save your settings. Check the Actions tab for details."
+        if gh_client is not None:
+            gh_client.ensure_labels(["scrip-setup-failed"])
+            gh_client.add_labels(issue_number, ["scrip-setup-failed"])
+            gh_client.add_comment(issue_number, comment)
+            gh_client.close_issue(issue_number)
+        return (False, comment)
+
+    # Inspect run log (used both when outcomes are provided and in legacy fallback when missing)
+    run_log = _read_latest_run_log(base)
+    picks_count = _count_picks_from_run_log(run_log)
+    daily_failed = daily_oc is not None and daily_oc != "success"
+
+    # Outcome: nopicks (settings saved, but daily crashed or opened 0 picks)
+    if daily_failed or picks_count <= 0:
+        comment = _build_nopicks_comment(daily_outcome=daily_oc, run_log=run_log)
+        if gh_client is not None:
+            gh_client.ensure_labels([NOPICKS_LABEL])
+            gh_client.add_labels(issue_number, [NOPICKS_LABEL])
             gh_client.add_comment(issue_number, comment)
             gh_client.close_issue(issue_number)
         return (True, comment)
 
-    problems = (status or {}).get("problems") or [
-        "Onboarding did not complete. Check the Actions tab for details."
-    ]
-    bullets = "\n".join(f"- {p}" for p in problems)
-    comment = f"Setup could not be applied. No files were changed:\n\n{bullets}"
+    # Outcome: success (apply ok, commit ok, daily ok, picks_count > 0)
+    s = status.get("summary") or {}
+    comment = (
+        f"Setup complete! Applied preset `{s.get('preset', '')}` "
+        f"({s.get('topics_count', 0)} topics, {s.get('sources_count', 0)} sources, "
+        f"timezone `{s.get('timezone', '')}`).\n\n"
+        f"First daily run opened **{picks_count}** pick(s). "
+        f"Check your Issues tab (or Scrip Web) to start reading."
+    )
     if gh_client is not None:
-        gh_client.add_labels(issue_number, ["scrip-setup-failed"])
         gh_client.add_comment(issue_number, comment)
         gh_client.close_issue(issue_number)
-    return (False, comment)
+    return (True, comment)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -695,7 +795,12 @@ def main(argv: list[str] | None = None) -> int:
 
     # subcommand == "finish"
     ok, msg = finish_onboarding(
-        issue_number=issue_number, repo_root=args.root, gh_client=gh_client
+        issue_number=issue_number,
+        repo_root=args.root,
+        gh_client=gh_client,
+        apply_outcome=os.environ.get("APPLY_OUTCOME"),
+        daily_outcome=os.environ.get("DAILY_OUTCOME"),
+        commit_outcome=os.environ.get("COMMIT_OUTCOME"),
     )
     print(msg)
     return 0 if ok else 1

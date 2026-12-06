@@ -32,6 +32,7 @@ SYSTEM_LABELS: tuple[str, ...] = (
     "scrip-check-result",
     "scrip-setup",
     "scrip-setup-failed",
+    "scrip-setup-nopicks",
     "scrip-update",
 )
 
@@ -49,6 +50,7 @@ DEFAULT_LABEL_COLORS: dict[str, str] = {
     "scrip-check-result": "c5def5",
     "scrip-setup": "1d76db",
     "scrip-setup-failed": "b60205",
+    "scrip-setup-nopicks": "fbca04",
     "scrip-update": "0e8a16",
     "region:india": "ff9933",
     "region:global": "0e8a16",

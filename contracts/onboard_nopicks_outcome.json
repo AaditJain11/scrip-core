@@ -1,0 +1,5 @@
+{
+  "ok": true,
+  "label": "scrip-setup-nopicks",
+  "comment": "Your settings are saved. The first daily run did not finish (failure). Details: verifymodelsdegraded: Gemini HTTP 429 rate limit. Your daily run will try again tomorrow, or you can trigger Scrip Daily Picks from the Actions tab."
+}
