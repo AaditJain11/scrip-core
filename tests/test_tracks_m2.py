@@ -629,7 +629,7 @@ class TestTracksM2(unittest.TestCase):
             srcs = load_sources(
                 repo / "sources.yaml", allowed_topics=prof.topics, require_track=True
             )
-            self.assertEqual(len(srcs), 2)
+            self.assertEqual(len(srcs), 10)  # 8 verified ai-ml + 2 finance global
             self.assertTrue(all(s.track == "finance" for s in srcs))
 
     def test_source_add_track_region_rules_and_add_link_arxiv_id(self) -> None:
