@@ -18,7 +18,7 @@ import scrip
 from scrip.config import ConfigError, load_profile, load_sources
 from scrip.issues import SYSTEM_LABELS, GitHubClient, GitHubError
 from scrip.llm import GeminiClient, LLMError, LLMModelUnavailableError
-from scrip.migrations import CURRENT_SCHEMA_VERSION
+from scrip.migrations import CURRENT_SCHEMA_VERSION, run_migrations
 from scrip.sources.feeds import fetch_source_feed
 from scrip.sources.http import FetchError, PoliteHttpClient
 from scrip.workflow_api import WorkflowApiError, check_workflow_api
@@ -42,15 +42,31 @@ def _check_item(
     }
 
 
-def _next_run_from_cron(cron_expr: str, tz_name: str, now_utc: datetime) -> tuple[bool, str]:
-    """S34: understand only 'M H * * *'; any other cron returns custom-schedule warning."""
+BUSY_CRON_FIX = (
+    "GitHub is busy at these times and picks can arrive hours late. "
+    "Choose a quieter minute such as 27 or 57."
+)
+
+
+def _next_run_from_cron(
+    cron_expr: str, tz_name: str, now_utc: datetime
+) -> tuple[bool, str, str | None]:
+    """S34 + T38: parse 'M H * * *' and warn (non-blocking) when minute is 0 or 30."""
     m = _CRON_SIMPLE_RE.match(cron_expr)
     if not m:
-        return (False, f"custom schedule ({cron_expr.strip()})")
+        return (
+            False,
+            f"custom schedule ({cron_expr.strip()})",
+            "Custom cron schedules are allowed; verify your timing.",
+        )
     minute = int(m.group(1))
     hour = int(m.group(2))
     if not (0 <= minute <= 59 and 0 <= hour <= 23):
-        return (False, f"custom schedule ({cron_expr.strip()})")
+        return (
+            False,
+            f"custom schedule ({cron_expr.strip()})",
+            "Custom cron schedules are allowed; verify your timing.",
+        )
 
     candidate_utc = now_utc.replace(hour=hour, minute=minute, second=0, microsecond=0)
     if candidate_utc <= now_utc:
@@ -60,11 +76,13 @@ def _next_run_from_cron(cron_expr: str, tz_name: str, now_utc: datetime) -> tupl
     except Exception:
         tz = UTC
     local_dt = candidate_utc.astimezone(tz)
-    return (
-        True,
+    detail = (
         f"Next scheduled run: {local_dt.strftime('%Y-%m-%d %H:%M %Z')} "
-        f"(cron '{cron_expr.strip()}')",
+        f"(cron '{cron_expr.strip()}')"
     )
+    if minute in (0, 30):
+        return (False, f"{detail} — busy minute :{minute:02d}", BUSY_CRON_FIX)
+    return (True, detail, None)
 
 
 def _extract_daily_cron(repo_root: Path) -> str | None:
@@ -261,6 +279,8 @@ def run_setup_check(
                 f"profile.yaml schema_version {raw_sv} is newer than supported "
                 f"({CURRENT_SCHEMA_VERSION})."
             )
+        if raw_sv < CURRENT_SCHEMA_VERSION:
+            run_migrations(repo_root=base, dry_run=False)
         profile = load_profile(base / "profile.yaml")
         sources = load_sources(base / "sources.yaml", allowed_topics=profile.topics)
         config_ok = True
@@ -379,17 +399,17 @@ def run_setup_check(
                 "schedule",
                 ok=False,
                 detail="No cron schedule found in .github/workflows/daily.yml.",
-                fix="Add a schedule cron line (e.g. '30 1 * * *') to .github/workflows/daily.yml.",
+                fix="Add a schedule cron line (e.g. '27 1 * * *') to .github/workflows/daily.yml.",
             )
         )
     else:
-        sched_ok, sched_detail = _next_run_from_cron(cron_expr, tz_name, ref_now)
+        sched_ok, sched_detail, sched_fix = _next_run_from_cron(cron_expr, tz_name, ref_now)
         checks.append(
             _check_item(
                 "schedule",
                 ok=sched_ok,
                 detail=sched_detail,
-                fix=None if sched_ok else "Custom cron schedules are allowed; verify your timing.",
+                fix=sched_fix,
             )
         )
 

@@ -85,7 +85,7 @@ def _make_base_user_repo(directory: Path) -> Path:
     wf_dir = directory / ".github" / "workflows"
     wf_dir.mkdir(parents=True, exist_ok=True)
     (wf_dir / "daily.yml").write_text(
-        "name: Scrip Daily Picks\non:\n  schedule:\n    - cron: '30 1 * * *'\n",
+        "name: Scrip Daily Picks\non:\n  schedule:\n    - cron: '27 1 * * *'\n",
         encoding="utf-8",
     )
     return directory

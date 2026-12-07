@@ -19,6 +19,7 @@ from scrip.config import ProfileConfig, load_profile
 from scrip.issues import GitHubClient, parse_issue_metadata
 from scrip.llm import GeminiClient, LLMError, wrap_untrusted_text
 from scrip.migrations import MigrationError, run_migrations
+from scrip.repo_guard import PublicRepoError, check_repo_private
 from scrip.queue_mgmt import (
     enqueue_item,
     handle_promote_command,
@@ -408,6 +409,13 @@ def handle_issue_comment_event(
         return CommentOutcome(action="ignored")
     if user.get("login") != profile.owner_github_username:
         return CommentOutcome(action="ignored")
+
+    if gh_client is not None:
+        try:
+            check_repo_private(gh_client, fail_closed=False)
+        except PublicRepoError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return CommentOutcome(action="refused_public_repo", message=str(exc))
 
     labels = {
         str(lbl.get("name", ""))

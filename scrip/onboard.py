@@ -262,6 +262,7 @@ def apply_setup_payload(
     http_client: PoliteHttpClient | None = None,
     resolver_fn: ResolverFn | None = None,
     catalog_dir: str | Path | None = None,
+    gh_client: GitHubClient | None = None,
 ) -> tuple[bool, list[str], dict[str, Any]]:
     """Validate and apply a setup payload (v2 or v1 mapped to finance-only v2) atomically.
 
@@ -271,6 +272,11 @@ def apply_setup_payload(
     """
     from scrip.tracks import load_track_catalog
 
+    if gh_client is not None:
+        try:
+            check_repo_private(gh_client, fail_closed=True)
+        except PublicRepoError as exc:
+            return (False, [str(exc)], {})
     base = Path(repo_root)
     if not is_fresh_scrip_repo(base):
         return (False, [NON_FRESH_ERROR], {})
@@ -789,7 +795,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ERROR: {parse_err}", file=sys.stderr)
             return 1
 
-        ok, problems, summary = apply_setup_payload(payload, repo_root=args.root)
+        ok, problems, summary = apply_setup_payload(
+            payload, repo_root=args.root, gh_client=gh_client
+        )
         _write_status(issue_number, {"ok": ok, "problems": problems, "summary": summary})
         if not ok:
             for prob in problems:

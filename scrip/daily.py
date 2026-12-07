@@ -22,6 +22,7 @@ from scrip.issues import (
 )
 from scrip.llm import GeminiClient, LLMModelUnavailableError
 from scrip.migrations import MigrationError, run_migrations
+from scrip.repo_guard import PublicRepoError, check_repo_private
 from scrip.notes import list_recent_note_titles
 from scrip.ranker import Pick, classify_shortlist, rank_shortlist, select_picks
 from scrip.source_health import (
@@ -167,6 +168,14 @@ def run_daily(
         if not token or not repo:
             raise RuntimeError("GITHUB_TOKEN and GITHUB_REPOSITORY are required for live runs")
         gh = GitHubClient(repo=repo, token=token)
+
+    # T34: Refuse to write anything if repo is public (fail-open on API error)
+    if not dry_run and gh is not None:
+        try:
+            check_repo_private(gh, fail_closed=False, warnings=warnings)
+        except PublicRepoError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return ({"error": str(exc), "warnings": warnings}, 1)
 
     # Step 4 (R23): Expire overdue unread pick issues before fetching/selecting
     if not dry_run and gh is not None:

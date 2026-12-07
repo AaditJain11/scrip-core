@@ -85,6 +85,7 @@
   },
   "thread_deep_skipped_low_score": false,
   "warnings": [
+    "public_repo_check_warning: repo API response missing boolean 'private' field",
     "fresh_window_relaxed_to_14d",
     "research_window_relaxed_to_14d",
     "rank_dropped_unknown_ids:1",
