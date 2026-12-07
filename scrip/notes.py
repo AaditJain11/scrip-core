@@ -415,7 +415,7 @@ def handle_issue_comment_event(
             check_repo_private(gh_client, fail_closed=False)
         except PublicRepoError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
-            return CommentOutcome(action="refused_public_repo", message=str(exc))
+            return CommentOutcome(action="refused_public_repo", confirmation=str(exc))
 
     labels = {
         str(lbl.get("name", ""))

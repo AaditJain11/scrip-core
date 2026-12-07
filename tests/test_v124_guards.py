@@ -34,7 +34,7 @@ class TestV124Guards(unittest.TestCase):
         (repo / "queue.json").write_text("[]", encoding="utf-8")
         (repo / "notes").mkdir()
         (repo / "runs").mkdir()
-        (repo / "SCRIP_VERSION").write_text("v1.2.6\n", encoding="utf-8")
+        (repo / "SCRIP_VERSION").write_text("v1.2.7\n", encoding="utf-8")
         wf_dir = repo / ".github" / "workflows"
         wf_dir.mkdir(parents=True)
         (wf_dir / "daily.yml").write_text(
@@ -142,7 +142,7 @@ class TestV124Guards(unittest.TestCase):
                 gh_pub2.get_repo_info.return_value = {"private": False}
                 outcome = handle_issue_comment_event(ev, prof, repo_root=repo, gh_client=gh_pub2)
             self.assertEqual(outcome.action, "refused_public_repo")
-            self.assertEqual(outcome.message, PUBLIC_REPO_REFUSAL_MSG)
+            self.assertEqual(outcome.confirmation, PUBLIC_REPO_REFUSAL_MSG)
             self.assertEqual(list((repo / "notes").glob("*.md")), [])
 
             # API error: notes fails open (does not refuse)
