@@ -19,12 +19,12 @@ from scrip.config import ProfileConfig, load_profile
 from scrip.issues import GitHubClient, parse_issue_metadata
 from scrip.llm import GeminiClient, LLMError, wrap_untrusted_text
 from scrip.migrations import MigrationError, run_migrations
-from scrip.repo_guard import PublicRepoError, check_repo_private
 from scrip.queue_mgmt import (
     enqueue_item,
     handle_promote_command,
     handle_unqueue_command,
 )
+from scrip.repo_guard import PublicRepoError, check_repo_private
 from scrip.sources.http import PoliteHttpClient
 from scrip.sources_mgmt import (
     ResolverFn,

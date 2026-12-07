@@ -22,9 +22,9 @@ from scrip.issues import (
 )
 from scrip.llm import GeminiClient, LLMModelUnavailableError
 from scrip.migrations import MigrationError, run_migrations
-from scrip.repo_guard import PublicRepoError, check_repo_private
 from scrip.notes import list_recent_note_titles
 from scrip.ranker import Pick, classify_shortlist, rank_shortlist, select_picks
+from scrip.repo_guard import PublicRepoError, check_repo_private
 from scrip.source_health import (
     record_source_failure,
     record_source_success,

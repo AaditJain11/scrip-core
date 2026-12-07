@@ -42,7 +42,7 @@ def check_repo_private(
             repo_info = gh_client.get_repo_info()
             if isinstance(repo_info, dict):
                 try:
-                    setattr(gh_client, "_scrip_cached_repo_info", repo_info)
+                    gh_client._scrip_cached_repo_info = repo_info
                 except Exception:
                     pass
         except Exception as exc:

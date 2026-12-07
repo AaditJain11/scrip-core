@@ -20,6 +20,7 @@ from scrip.config import load_profile, load_sources
 from scrip.issues import GitHubClient
 from scrip.migrations import CURRENT_SCHEMA_VERSION, MigrationError, run_migrations
 from scrip.presets import load_preset
+from scrip.repo_guard import PublicRepoError, check_repo_private
 from scrip.sources.feeds import fetch_source_feed
 from scrip.sources.http import FetchError, PoliteHttpClient
 from scrip.sources_mgmt import (
