@@ -25,7 +25,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 class TestV124Guards(unittest.TestCase):
     def _make_fresh_repo(self, tmp: Path) -> Path:
         repo = tmp / "repo"
-        repo.mkdir()
+        repo.mkdir(parents=True)
         shutil.copy(FIXTURES / "profile.yaml", repo / "profile.yaml")
         shutil.copy(FIXTURES / "sources.yaml", repo / "sources.yaml")
         (repo / "seen.json").write_text("{}", encoding="utf-8")
@@ -34,7 +34,7 @@ class TestV124Guards(unittest.TestCase):
         (repo / "queue.json").write_text("[]", encoding="utf-8")
         (repo / "notes").mkdir()
         (repo / "runs").mkdir()
-        (repo / "SCRIP_VERSION").write_text("v1.2.4\n", encoding="utf-8")
+        (repo / "SCRIP_VERSION").write_text("v1.2.6\n", encoding="utf-8")
         wf_dir = repo / ".github" / "workflows"
         wf_dir.mkdir(parents=True)
         (wf_dir / "daily.yml").write_text(

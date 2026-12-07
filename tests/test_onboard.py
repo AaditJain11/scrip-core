@@ -259,6 +259,7 @@ class TestOnboard(unittest.TestCase):
                 "RUNNER_TEMP": str(runner_tmp),
             }
             gh = MagicMock()
+            gh.get_repo_info.return_value = {"private": True}
             with (
                 patch.dict(os.environ, env, clear=True),
                 patch("scrip.onboard.GitHubClient", return_value=gh),

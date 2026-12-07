@@ -25,7 +25,7 @@ _CHECK_BLOCK_RE = re.compile(r"<!--\s*scrip:check\s+(\{.*?\})\s*-->", re.DOTALL)
 
 
 class TestSetupCheck(unittest.TestCase):
-    def _build_repo(self, directory: Path, *, cron: str = "30 1 * * *") -> Path:
+    def _build_repo(self, directory: Path, *, cron: str = "27 1 * * *") -> Path:
         shutil.copy2(FIXTURES / "profile.yaml", directory / "profile.yaml")
         shutil.copy2(FIXTURES / "sources.yaml", directory / "sources.yaml")
         (directory / "SCRIP_VERSION").write_text(f"v{scrip.__version__}\n", encoding="utf-8")

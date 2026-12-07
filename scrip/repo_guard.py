@@ -37,7 +37,7 @@ def check_repo_private(
         return True
 
     repo_info = getattr(gh_client, "_scrip_cached_repo_info", None)
-    if repo_info is None:
+    if not isinstance(repo_info, dict):
         try:
             repo_info = gh_client.get_repo_info()
             if isinstance(repo_info, dict):
